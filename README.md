@@ -35,3 +35,9 @@ python3 simulate_shield.py  # exit code 0 = no theft under Shield-Strict
 ```
 
 This is a research model, not node software. It simplifies transaction serialisation; see Appendix B of the paper.
+
+## License
+
+Code: Apache License 2.0 (see `LICENSE` and `NOTICE`; redistributions must keep the attribution in `NOTICE`).
+Paper (`paper/`): CC BY 4.0.
+Citation: see `CITATION.cff`.

@@ -1,0 +1,19 @@
+QUASAR — Soft-Fork-Only Post-Quantum Migration Framework for Bitcoin
+Copyright 2026 Liviu Ionuț Epure
+
+This product includes software developed by Liviu Ionuț Epure
+(https://www.linkedin.com/in/liviuepure/, liviu@qorechain.io).
+
+If you use, redistribute or build on this software, or on the QUASAR or
+QUASAR-Shield designs, please cite:
+
+  L. I. Epure, "QUASAR: A Soft-Fork-Only Post-Quantum Migration Framework
+  for Bitcoin", preprint, version 2.1, December 2026.
+  Source code: https://github.com/liviuepure/quasar
+
+Under Section 4(d) of the Apache License, Version 2.0, any Derivative Works
+that you distribute must include a readable copy of the attribution notices
+contained in this NOTICE file.
+
+The paper in the paper/ directory (text and figures) is licensed separately
+under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
