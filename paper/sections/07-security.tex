@@ -1,0 +1,136 @@
+\section{Security Analysis}\label{sec:security}
+
+Throughout, $q$ denotes the number of (quantum) queries $\AQ$ makes to the hash functions modelled as random oracles, $\lambda_{\mathrm{H}}=256$ the output length of SHA-256, and $\alpha<\tfrac12$ the adversary's hashrate share. We write $\epsilon^{\mathrm{suf}}_{\mathit{alg}}$ for the advantage of a quantum adversary against SUF-CMA of scheme $\mathit{alg}$. For a $\lambda$-bit random oracle, we use the standard QROM bounds: $O(q^2/2^{\lambda})$ for preimage search~\cite{grover1996,zalka1999} and $O(q^3/2^{\lambda})$ for collision search~\cite{bht1998}.
+
+\subsection{Backward compatibility}
+\begin{theorem}[\textsc{QUASAR} is a soft fork]\label{thm:softfork}
+Let $\mathsf R$ be the current rule set (BIP-141/341/342 deployed) and $\mathsf R_Q$ the rule set extended with \Q1--\Q3. Then $\mathsf R_Q$ is a soft fork of $\mathsf R$ in the sense of \cref{def:softfork}. The same holds for $\mathsf R_Q$ extended with \Q4.
+\end{theorem}
+\begin{proof}
+By \cref{lem:compose} it suffices to show that each rule is a restriction whose additional state is derived from $\mathsf R$-valid data.
+
+\emph{\Q1.} For witness-v2 programs and leaf version \texttt{0xC2}, $\pi^{\mathsf R}\equiv 1$ (BIP-141 unknown witness versions; BIP-341 unknown leaf versions), so any predicate is allowed by \cref{lem:additive}(ii). Raising the element limit applies only inside \texttt{0xC2} leaves and P2MR witnesses, which $\mathsf R$ never executes. The redefined opcodes are \op{OP_SUCCESSx} codes \emph{only within} \texttt{0xC2}. In \texttt{0xC0} leaves they remain \op{OP_SUCCESSx}, so nothing changes there.
+
+\emph{\Q2.} Recording (\cref{rule:record}) changes no validity predicate. It adds state $\mathcal R$ computed from \texttt{OP\_RETURN} outputs, which $\mathsf R$ already accepts. \Cref{rule:binding,rule:hardened,rule:earliest,rule:maturity} only add conjuncts, and \cref{rule:additivity} keeps $\pi^{\mathsf R}$ as a conjunct explicitly.
+
+\emph{\Q3.} The sunset rules (S1)--(S3) only remove spends: (S1) adds the conjunct ``\cref{alg:rescue} accepts'', (S2) adds nothing, and (S3) with \textsf{FREEZE} or \textsf{HOURGLASS} removes spends or whole blocks. The canary rule changes only \emph{when} restrictions apply, using a spend that $\mathsf R$ already validates.
+
+\emph{\Q4.} PQ-witness data moves into a structure committed in the coinbase. $\mathsf R$ nodes do not see it, exactly as pre-SegWit nodes did not see witnesses, and every $\mathsf R_Q$-valid block also satisfies the $\mathsf R$ weight limit because the remaining serialisation is unchanged.
+
+In all cases the UTXO transition is the standard one, so the second condition of \cref{def:softfork} holds.
+\end{proof}
+
+\Cref{thm:softfork} is also checked empirically. The differential test of \cref{sec:eval-impl} evaluates $\Vnew$ and $\Vold$ on randomised transactions and finds no transaction with $\Vnew=1\wedge\Vold=0$.
+
+\subsection{PQ-tapscript outputs}
+\begin{theorem}[Unforgeability of \Q1 outputs]\label{thm:pqtap}
+Let $o$ be a P2MR output, or a Taproot output after the sunset, whose tree contains only \texttt{0xC2} leaves of the form $\langle\mathit{alg}\|\pk\rangle\,\op{OP_CHECKSIGPQ}$, with honestly generated keys, and let the owner publish $Q_s$ signatures in total. Then the probability that $\AQ$ spends $o$ to a destination of its choice is at most
+\begin{equation}\label{eq:pqtap}
+  \sum_{\ell\in\mathrm{leaves}(o)} \epsilon^{\mathrm{suf}}_{\mathit{alg}_\ell}(Q_s) \;+\; O\!\left(\frac{q^3}{2^{256}}\right) \;+\; \epsilon_{\mathrm{bind}}^{\mathrm{tap}},
+\end{equation}
+where $\epsilon_{\mathrm{bind}}^{\mathrm{tap}}$ is the binding advantage of the Taproot/P2MR Merkle commitment in the QROM. By~\cite{ruffing2025taproot}, $\epsilon_{\mathrm{bind}}^{\mathrm{tap}}$ is negligible: an adversary that \emph{creates} the output needs about $2^{81}$ SHA-256 evaluations to be able to open it unexpectedly. A third party facing an honestly created output faces a preimage-type problem, which is harder.
+\end{theorem}
+\begin{proof}[Proof sketch]
+A successful spend must either (i) reveal a leaf not committed in $o$, which contradicts binding (for P2MR, a Merkle-tree collision; for P2TR, Ruffing's QROM binding bound), or (ii) satisfy a committed leaf. In case (ii) the spend contains a valid signature under some $\pk_\ell$ on a message $m^\ast_{\mathrm{pq}}$ that encodes $\AQ$'s chosen outputs. If $m^\ast_{\mathrm{pq}}$ was never signed by the owner, this is an existential forgery. If it was signed, the outputs are the owner's unless two distinct $\mathit{SigMsg}$ values collide under $H_{\textsf{TapSighash}}$, which happens with probability $O(q^3/2^{256})$. A different signature on an owner-signed message is a strong forgery; it changes only the witness, not the effect. A union bound over the leaves concludes. Shor's algorithm gives no advantage, since no step relies on ECDLP.
+\end{proof}
+
+\begin{remark}[Hybrid leaves]
+For the AND-combiner \eqref{eq:hybrid}, a forgery must produce valid signatures under both schemes for the same $\mathit{SigMsg}$. The bound becomes $\min(\epsilon^{\mathrm{suf}}_{\mathrm{Schnorr}},\epsilon^{\mathrm{suf}}_{\mathit{alg}})$ plus the hash terms. Against $\AQ$ the Schnorr term is $1$, and the leaf is exactly as strong as its PQ part. Against a classical adversary who has found a structural attack on the PQ scheme, it is as strong as Schnorr.
+\end{remark}
+
+\subsection{Quantum-Ready Taproot}
+\begin{theorem}[QRT after the sunset]\label{thm:qrt}
+Let $o$ be a QRT output with internal key $P$ and a tree containing a PQ leaf $\ell_{\mathrm{pq}}$, and let $h\ge H_{\mathrm{sun}}$. Consider an adversary $\AQ$ who knows $x(Q_o)$, hence $\log_G Q_o$, and even $\log_G P$. It spends $o$ with probability at most the bound \eqref{eq:pqtap} plus the probability that it produces admissible SA-CDR evidence for $o$.
+\end{theorem}
+\begin{proof}
+After the sunset, a key-path spend is valid only together with SA-CDR evidence (S1). Script-path spends through \texttt{0xC0} leaves likewise require evidence. The remaining paths are \texttt{0xC2} leaves, covered by \cref{thm:pqtap}. The \Tier{P} evidence for a P2TR output is the opening $(x(P),m)$. The owner never publishes it before revealing $\ell_{\mathrm{pq}}$, and $\AQ$ can compute it only by breaking hiding, i.e.\ inverting $H_{\textsf{TapTweak}}$, which costs $\Omega(2^{128})$ quantum queries~\cite{ruffing2025taproot}. \Tier{S} evidence is covered by \cref{thm:tiers}.
+\end{proof}
+
+\subsection{SA-CDR}
+We first isolate the property that makes \Tier{S} evidence meaningful.
+
+\begin{lemma}[Hardened boundary]\label{lem:hardened}
+Let $k$ be a leaf private key derived from node $a$ along a path $\pi$ that contains a hardened index, and let $b$ be the parent of the \emph{last} hardened step on $\pi$. Suppose $\AQ$ has $\mathcal{O}_{\mathrm{dlog}}$, all public keys, and the extended public keys $(K_x,c_x)$ of every node $x$ strictly below the last hardened step. Then:
+\begin{enumerate}[label=(\alph*),nosep]
+  \item $\AQ$ can compute the extended private key of every node strictly below the last hardened step on $\pi$;
+  \item $\AQ$ can output an extended private key $(k_y,c_y)$ of any node $y$ on $\pi$ at or above $b$, i.e.\ \Tier{S} evidence satisfying \cref{rule:hardened}, with probability at most $O(q^2/2^{256})$, unless the chain code $c_y$ of such a node is itself exposed.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) For a node $x$ below the last hardened step, $\AQ$ knows $(K_x,c_x)$ and obtains $k_x=\mathcal{O}_{\mathrm{dlog}}(K_x)$; descendants follow from \eqref{eq:ckd}.
+(b) Let $z$ be the child of $b$ through the last hardened step, at index $i$. By \eqref{eq:ckd}, $k_z = k_b + \mathrm{HMAC}(c_b, \texttt{0x00}\|k_b\|i)_L$ and $c_z=\mathrm{HMAC}(c_b,\ldots)_R$. Since the input contains $k_b$ and the key is $c_b$, nothing about $(k_b,c_b)$ is learned from $(k_z,c_z)$, nor from any public key, beyond what a random oracle reveals. In the QROM, producing $(k_b,c_b)$ consistent with $(k_z,c_z)$ requires a preimage of a 512-bit random function on a domain of at least 256 unknown bits, which succeeds with probability $O(q^2/2^{256})$~\cite{zalka1999}. Nodes above $b$ reduce to the same argument along the hardened chain. If instead some $(K_y,c_y)$ above the boundary is exposed, $\mathcal{O}_{\mathrm{dlog}}$ yields $k_y$, which is the excluded case.
+\end{proof}
+
+\begin{remark}[Why \cref{rule:hardened} is necessary]
+Without the rule, \cref{lem:hardened}(a) is fatal. The account-level xpub, commonly shared with watch-only services, gives $\AQ$ the account xpriv, which derives every leaf through non-hardened steps. Scenario \texttt{t06} of our test suite (\cref{tab:tests}) reproduces this forgery against a rule set lacking \cref{rule:hardened} and shows that the rule blocks it. For standard paths $m/\mathit{purpose}'/\mathit{coin}'/\mathit{account}'/\ldots$, the rule forces owners to reveal a node at depth $\le2$ (the coin-type node or above). Xpubs at that depth are rarely exported.
+\end{remark}
+
+\begin{theorem}[\Tier{P} security against in-flight theft]\label{thm:tierp}
+Let $o$ be a hash-locked output (P2PKH, P2WPKH, P2SH, P2WSH or P2TR) whose rescue secret $w$ is unknown to $\AQ$ until the owner broadcasts the reveal. Suppose the owner's record $r_O$ is confirmed at height $h_O$ and the owner broadcasts the reveal at $h_O+\Delta_P$. Then $\AQ$ redirects $o$ with probability at most
+\begin{equation}\label{eq:tierp}
+  \underbrace{O\!\Big(\tfrac{q^2}{2^{160}}\Big)}_{\text{learn }w\text{ early}} \;+\; \underbrace{O\!\Big(\tfrac{q^3}{2^{256}}\Big)}_{\Com\text{ collision}} \;+\; \underbrace{\Big(\tfrac{\alpha}{1-\alpha}\Big)^{\Delta_P}}_{\text{reorg }r_O\text{ away}} \;+\; \underbrace{\gamma^{\,E-\Delta_P}}_{\text{censor until expiry}}.
+\end{equation}
+\end{theorem}
+\begin{proof}[Proof sketch]
+To win, $\AQ$ needs an admissible reveal with a different effect. By \cref{rule:earliest}, any admissible reveal must match the \emph{earliest live} record under $\Loc(\textsf{P},w)$. (i) If $\AQ$ posts a record before $h_O$, it must know $\Loc(\textsf{P},w)$ before the reveal. This requires learning $w$ from its hash commitment, a preimage search on a 160-bit random oracle (the weakest case, HASH160), with success $O(q^2/2^{160})$. (ii) Otherwise $r_O$ is the earliest live record, and $\AQ$'s reveal must match $r_O.\Com=\Com(\textsf{P},w,R_O)$ with a different effect. This requires a collision in $H_{\textsf{QUASAR/Commit}}$ or in the plan Merkle tree, with probability $O(q^3/2^{256})$. (iii) $\AQ$ could remove $r_O$ by a reorganisation of depth at least $\Delta_P$, which succeeds with probability $(\alpha/(1-\alpha))^{\Delta_P}$~\cite{nakamoto2008}. (iv) $\AQ$ could keep the honest reveal unmined until $r_O$ expires, after which its own later record becomes the earliest; this needs censorship in all $E-\Delta_P$ blocks. A union bound gives \eqref{eq:tierp}. The vestigial ECC signature plays no role (\cref{cor:vestigial}).
+\end{proof}
+
+For HASH160 with a depth bound $D=2^{64}$, \eqref{eq:grover-depth} requires $2^{32}$ quantum machines and $2^{96}$ total Grover iterations, each evaluating SHA-256 and RIPEMD-160 reversibly (\cref{tab:grover}). With the default parameters ($\Delta_P=2{,}016$, $\alpha=0.3$, $E=8{,}064$), the reorg term is $(3/7)^{2016}<2^{-2400}$. The censorship term vanishes for any $\gamma<1$, since honest miners include fee-paying transactions.
+
+\begin{theorem}[\Tier{S} security]\label{thm:tiers}
+Let $o$ be derived from a hardened ancestor node $a$ under the conditions of \cref{lem:hardened}, and let the owner commit $r_O$ with \Tier{S} evidence at height $h_O$. If no \Tier{S} reveal for $o$ occurs before $h_O+\Delta_S$, then $\AQ$ redirects $o$ with probability at most
+\begin{equation}\label{eq:tiers}
+  O\!\Big(\tfrac{q^2}{2^{256}}\Big) + O\!\Big(\tfrac{q^3}{2^{256}}\Big) + \Big(\tfrac{\alpha}{1-\alpha}\Big)^{\Delta_S} + \gamma^{E-\Delta_S} + \Pr\big[\AQ\text{ completes a \Tier{P} reveal before }h_O+\Delta_S\big].
+\end{equation}
+\end{theorem}
+\begin{proof}[Proof sketch]
+The first four terms follow as in \cref{thm:tierp}, with the preimage term now governed by \cref{lem:hardened}(b). The last term accounts for a concurrent \Tier{P} claim on the same output using a leaked public key. Such a claim lives in a different locator namespace, so \cref{rule:earliest} does not order it against $r_O$; whichever reveal is mined first spends the output.
+\end{proof}
+
+The last term of \eqref{eq:tiers} is controlled by the override window.
+
+\begin{proposition}[Override window]\label{prop:override}
+Suppose $\AQ$'s \Tier{P} record for $o$ is confirmed at height $h_A$, and the owner observes $\Loc(\textsf{P},pk)$ and confirms a \Tier{S} record at $h_O<h_A+W_{\mathrm{ovr}}$, with $W_{\mathrm{ovr}}=\Delta_P-\Delta_S$. If the owner's reveal is mined within $\Delta_P-(h_O-h_A)-\Delta_S$ blocks of maturing, then the owner spends $o$ first, and the last term of \eqref{eq:tiers} vanishes.
+\end{proposition}
+\begin{proof}
+$\AQ$'s reveal is admissible no earlier than $h_A+\Delta_P$, and the owner's from $h_O+\Delta_S<h_A+\Delta_P$. Once the owner's reveal is mined, $o$ is spent, and any later conflicting transaction is invalid.
+\end{proof}
+
+\Cref{prop:override} turns a property that DropKick has to \emph{assume} --- no one else holds an equally old commitment~\cite{conduition2026dropkick} --- into one that HD-wallet owners can \emph{enforce} by monitoring, without trusting anyone. Scenario \texttt{t05} (\cref{tab:tests}) exercises exactly this race.
+
+\subsection{Grover margins for hash commitments}
+\Cref{tab:grover} evaluates \eqref{eq:grover-depth} for the hash commitments that \textsc{QUASAR} relies on. Even at the most generous depth bound, $D=2^{96}$, a HASH160 preimage requires $2^{80}$ sequential Grover iterations of a reversible SHA-256$\circ$RIPEMD-160 circuit. At $D=2^{64}$ it requires $2^{32}$ machines. The 256-bit commitments (P2WSH, Taproot leaves and tweaks, chain codes, $\Com$, $\Loc$) retain at least $2^{160}$ total work under every bound.
+
+\begin{table}[t]
+\centering\small
+\caption{Depth-limited Grover cost of preimage attacks, from \eqref{eq:grover-depth}. Values are $\log_2$; generated by \texttt{analysis.py}.}\label{tab:grover}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+Target & $\ell$ [bits] & $\log_2 D$ & $\log_2 M$ (machines) & $\log_2 W$ (total iterations) \\
+\midrule
+\multirow{3}{*}{HASH160 (P2PKH/P2WPKH)} & 160 & 40 & 80 & 120 \\
+ & 160 & 64 & 32 & 96 \\
+ & 160 & 96 & 0 & 80 \\
+\midrule
+\multirow{3}{*}{SHA-256 (P2WSH, leaves, $\Loc$, $\Com$)} & 256 & 40 & 176 & 216 \\
+ & 256 & 64 & 128 & 192 \\
+ & 256 & 96 & 64 & 160 \\
+\midrule
+\multirow{3}{*}{BIP-32 chain code (HMAC-SHA512$_R$)} & 256 & 40 & 176 & 216 \\
+ & 256 & 64 & 128 & 192 \\
+ & 256 & 96 & 64 & 160 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Limitations and residual risks}\label{sec:limits}
+\begin{enumerate}[label=(L\arabic*),leftmargin=2.2em]
+  \item \textbf{Non-HD keys exposed off-chain.} For a key that is not HD-derived and whose public key has leaked (for example on BCH or BSV), \Tier{P} offers no advantage over $\AQ$: whoever commits first wins. Such owners must either migrate or register a \Tier{E} attestation before $H_{\mathrm{cut}}$ (\cref{sec:q5}). If they do neither, no protocol can distinguish them from the adversary (\cref{prop:boundary}).
+  \item \textbf{Leaked upper-level xpubs.} If the xpub of a node at or above the hardened boundary has leaked, \cref{lem:hardened}(b) does not apply, and \Tier{S} is forgeable for the subtree. \Tier{Z} proofs from the seed itself avoid this.
+  \item \textbf{Shared keys.} Multisig, Lightning channels and DLCs reveal keys to co-signers. A co-signer with a CRQC defeats \Tier{P} for the corresponding script (cf.\ the 1-of-$N$ degradation noted in~\cite{dryja2025commit}). Such contracts should migrate before the sunset.
+  \item \textbf{Batch revelation.} \Tier{S} reveals the subtree secret. UTXOs omitted from the plan, and coins sent to those addresses later, become classically stealable.
+  \item \textbf{Miner censorship.} Bounded by $\gamma^{E-\Delta}$, but a coalition with majority hashrate is outside the threat model, as for Bitcoin generally.
+  \item \textbf{PQ scheme risk.} Mitigated by the two-leaf rule and algorithm agility. FN-DSA remains reserved until FIPS~206 is published.
+  \item \textbf{Stealth CRQC before registration.} \Tier{E} attestations and notarisations are only as strong as ECC was at the time of registration. An adversary who already operates a CRQC and registers before the owner wins (\cref{thm:tiere}; scenario t14(b)). Early registration is the only defence.
+  \item \textbf{High-churn pre-signed state.} Lightning commitment transactions change too often to notarise. Channels must migrate to PQ-tapscript funding outputs before the sunset.
+\end{enumerate}

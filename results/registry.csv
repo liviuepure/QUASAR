@@ -1,0 +1,4 @@
+expiry_blocks,record_WU,max_records_per_block,max_live_records,max_state_GB(68B/rec)
+2016,320,12500,25200000,1.7
+8064,320,12500,100800000,6.9
+52560,320,12500,657000000,44.7

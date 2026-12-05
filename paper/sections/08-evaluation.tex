@@ -1,0 +1,211 @@
+\section{Evaluation}\label{sec:eval}
+
+\subsection{Setup and artefacts}
+All numbers in this section are produced by the scripts accompanying the paper:
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item \texttt{bench\_verify.py}, verification micro-benchmarks;
+  \item \texttt{analysis.py}, weight, throughput, Grover, registry and migration models;
+  \item \texttt{quasar\_ref.py}, the executable consensus specification;
+  \item \texttt{test\_quasar.py}, the adversarial scenarios and the differential soft-fork test.
+\end{itemize}
+Measurements were taken on an Intel Xeon vCPU at 2.10\,GHz (2 vCPUs, Linux~6.18, Python~3.13). secp256k1 operations use \texttt{libsecp256k1} through \texttt{coincurve}~21.0. ML-DSA and SLH-DSA use the PQClean portable-C implementations~\cite{pqclean} through \texttt{pqcrypto}~1.0, without AVX2 or SHA-NI paths. PQ timings are therefore \emph{upper bounds}: optimised implementations verify ML-DSA-44 several times faster~\cite{nick2026shrincs}. The secp256k1 timings already come from Bitcoin Core's own optimised library. Each figure is the median of 200--3{,}000 runs.
+
+\subsection{Verification cost}\label{sec:eval-bench}
+\begin{table}[t]
+\centering\small
+\caption{Single-signature verification on the same machine (median, \si{\micro\second}). ``Per byte'' is verification time divided by $|pk|+|\mathit{sig}|$, i.e.\ by the witness bytes a check consumes.}\label{tab:bench}
+\begin{tabular}{@{}l r r r r r@{}}
+\toprule
+Scheme & $|pk|$ & $|\mathit{sig}|$ & Verify [\si{\micro\second}] & $\times$ Schnorr & Per byte [ns/B] \\
+\midrule
+ECDSA (secp256k1) & 33 & 71 & 28.0 & 0.99 & 269.5 \\
+Schnorr (BIP-340) & 32 & 64 & 28.3 & 1.00 & 295.1 \\
+\midrule
+ML-DSA-44 & 1{,}312 & 2{,}420 & 111.7 & 3.94 & 29.9 \\
+ML-DSA-65 & 1{,}952 & 3{,}309 & 180.7 & 6.38 & 34.4 \\
+ML-DSA-87 & 2{,}592 & 4{,}627 & 288.4 & 10.18 & 39.9 \\
+SLH-DSA-SHA2-128s & 32 & 7{,}856 & 260.7 & 9.20 & 33.1 \\
+SLH-DSA-SHAKE-128s & 32 & 7{,}856 & 895.4 & 31.60 & 113.5 \\
+SLH-DSA-SHA2-128f & 32 & 17{,}088 & 806.0 & 28.45 & 47.1 \\
+SLH-DSA-SHA2-192s & 48 & 16{,}224 & 575.9 & 20.33 & 35.4 \\
+SLH-DSA-SHA2-256s & 64 & 29{,}792 & 774.7 & 27.34 & 25.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:bench} reveals a structural fact that matters for consensus design. Per signature, PQ verification is 4--32$\times$ slower than Schnorr. \emph{Per witness byte}, every PQ scheme measured is 2.6--11.4$\times$ \emph{cheaper} than Schnorr, because PQ signatures are 38--465$\times$ larger. Bitcoin's resources are allocated per weight unit, so the per-byte figure is the one that governs denial-of-service exposure. The result agrees with Blockstream's independent observation that hash-based schemes verify ``more than $6\times$'' faster per byte than Schnorr~\cite{nick2026shrincs}. The SHA-2 instantiation of SLH-DSA is $3.4\times$ faster than the SHAKE one on this hardware, and \textsc{QUASAR} registers only the SHA-2 variant (\cref{tab:algreg}).
+
+\subsection{Worst-case block validation}\label{sec:eval-dos}
+An adversary who wants to maximise validation time fills a block with signature checks. For Schnorr in tapscript, the budget \eqref{eq:budget} allows one check per 50\WU, i.e.\ $W_{\max}/50=80{,}000$ checks per block. For a PQ scheme, each check consumes at least $|\mathit{sig}|$ witness bytes, so at most $\lfloor W_{\max}/|\mathit{sig}|\rfloor$ checks fit. The worst-case validation time is
+\begin{equation}\label{eq:worstblock}
+  T^{\mathrm{blk}}_{\mathit{alg}} \;=\; \Big\lfloor \frac{W_{\max}}{\max(|\mathit{sig}_{\mathit{alg}}|,\,c_{\mathit{alg}})}\Big\rfloor\cdot t_{\mathit{alg}} .
+\end{equation}
+
+\begin{table}[t]
+\centering\small
+\caption{Worst-case signature-validation time for one block, from \eqref{eq:worstblock} and \cref{tab:bench}.}\label{tab:dos}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+Scheme & Max.\ checks / block & $t_{\mathit{alg}}$ [\si{\micro\second}] & $T^{\mathrm{blk}}$ [s] \\
+\midrule
+Schnorr (tapscript, budget-bound) & 80{,}000 & 28.3 & \textbf{2.266} \\
+ML-DSA-44 (size-bound) & 1{,}652 & 111.7 & 0.185 \\
+ML-DSA-65 (size-bound) & 1{,}208 & 180.7 & 0.218 \\
+ML-DSA-87 (size-bound) & 864 & 288.4 & 0.249 \\
+SLH-DSA-SHA2-128s (size-bound) & 509 & 260.7 & 0.133 \\
+SLH-DSA-SHA2-192s (size-bound) & 246 & 575.9 & 0.142 \\
+SLH-DSA-SHA2-256s (size-bound) & 134 & 774.7 & 0.104 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[PQ checks do not increase worst-case validation time]\label{prop:dos}
+For every scheme in \cref{tab:algreg} with a measured $t_{\mathit{alg}}$, $T^{\mathrm{blk}}_{\mathit{alg}}\le 0.11\cdot T^{\mathrm{blk}}_{\mathrm{Schnorr}}$. Consequently, under any mix of Schnorr and PQ checks, the worst-case validation time of a block is attained by the all-Schnorr block, which is possible already today.
+\end{proposition}
+\begin{proof}
+From \cref{tab:dos}, $\max_{\mathit{alg}}T^{\mathrm{blk}}_{\mathit{alg}}=0.249$\,s $\le 0.11\times2.266$\,s. In a mixed block, each weight unit buys at most $t/\max(|\mathit{sig}|,c)$ seconds of PQ verification or $t_{\mathrm{Schnorr}}/50$ seconds of Schnorr verification. The latter is the larger rate, so the maximum is attained at the all-Schnorr vertex.
+\end{proof}
+
+\Cref{prop:dos} justifies keeping $c_{\mathit{alg}}$ moderate and dispensing with a separate ``varops'' budget for the registered schemes. Future schemes that are small but slow, such as SQIsign (a few hundred bytes, milliseconds to verify)~\cite{nistir8610}, would violate the size bound. For those, $c_{\mathit{alg}}$ becomes the binding constraint, and \eqref{eq:dosneutral} must be enforced through the registry.
+
+\subsection{Transaction weight and throughput}\label{sec:eval-weights}
+\Cref{tab:weights} reports the weight of a one-input, two-output transaction for each authorisation path. The input spends a depth-1 P2MR leaf (two-leaf rule) with the public key inside the leaf script; the outputs are two 34-byte P2TR/P2MR outputs. The base part is 137\,B (548\WU) in all cases.
+
+\begin{table}[t]
+\centering\small
+\caption{Weight and throughput of a 1-input/2-output transaction ($W_{\max}=4\times10^6$, $T=600$\,s). ``Rel.'' is the weight relative to a Taproot key-path spend.}\label{tab:weights}
+\begin{tabular}{@{}l r r r r r@{}}
+\toprule
+Authorisation path & Weight [WU] & vB & Rel. & Tx / block & TPS \\
+\midrule
+P2TR key path (Schnorr) & 616 & 154.0 & 1.00 & 6{,}493 & 10.82 \\
+P2WPKH (ECDSA) & 562 & 140.5 & 0.91 & 7{,}117 & 11.86 \\
+\midrule
+P2MR + SHRINCS stateful & 1{,}188 & 297.0 & 1.93 & 3{,}367 & 5.61 \\
+P2MR + FN-DSA-512 & 2{,}159 & 539.8 & 3.50 & 1{,}852 & 3.09 \\
+P2MR + KN-hbs $2^{20}$ & 3{,}752 & 938.0 & 6.09 & 1{,}066 & 1.78 \\
+P2MR + ML-DSA-44 & 4{,}328 & 1{,}082.0 & 7.03 & 924 & 1.54 \\
+P2MR + ML-DSA-44 + Schnorr (hybrid) & 4{,}427 & 1{,}106.8 & 7.19 & 903 & 1.51 \\
+P2MR + SLH-DSA-128-24 & 4{,}480 & 1{,}120.0 & 7.27 & 892 & 1.49 \\
+P2MR + KN-hbs $2^{40}$ & 4{,}660 & 1{,}165.0 & 7.56 & 858 & 1.43 \\
+P2MR + ML-DSA-65 & 5{,}857 & 1{,}464.2 & 9.51 & 682 & 1.14 \\
+P2MR + SHRINCS stateless & 6{,}417 & 1{,}604.2 & 10.42 & 623 & 1.04 \\
+P2MR + SLH-DSA-SHA2-128s & 8{,}480 & 2{,}120.0 & 13.77 & 471 & 0.79 \\
+\midrule
+P2MR + ML-DSA-44, \Q4 with $\kappa=4$ & 2{,}513 & 628.2 & 4.08 & 1{,}591 & 2.65 \\
+P2MR + SLH-DSA-128s, \Q4 with $\kappa=4$ & 2{,}588 & 647.0 & 4.20 & 1{,}545 & 2.58 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar, width=0.82\linewidth, height=7.4cm, bar width=7pt,
+  xlabel={Transactions per second (1-in/2-out)}, xmin=0, xmax=12.5,
+  symbolic y coords={SLH128s,SHRsl,MLDSA65,KN40,SLH12824,MLDSA44,KN20,FN512,SHRsf,ML44k4,P2WPKH,P2TR},
+  ytick=data, yticklabels={SLH-DSA-128s,SHRINCS stateless,ML-DSA-65,KN $2^{40}$,SLH-DSA-128-24,ML-DSA-44,KN $2^{20}$,FN-DSA-512,SHRINCS stateful,{ML-DSA-44, $\kappa{=}4$},P2WPKH,P2TR key path}, yticklabel style={font=\scriptsize}, nodes near coords, nodes near coords style={font=\scriptsize},
+  every node near coord/.append style={/pgf/number format/fixed,/pgf/number format/precision=2},
+  grid=major, grid style={black!8}, enlarge y limits=0.05]
+\addplot[fill=qblue!60,draw=qblue] coordinates {
+ (0.79,SLH128s) (1.04,SHRsl) (1.14,MLDSA65) (1.43,KN40) (1.49,SLH12824)
+ (1.54,MLDSA44) (1.78,KN20) (3.09,FN512) (5.61,SHRsf) (2.65,ML44k4)
+ (11.86,P2WPKH) (10.82,P2TR)};
+\end{axis}
+\end{tikzpicture}
+\caption{Throughput of homogeneous 1-input/2-output workloads per authorisation path (\cref{tab:weights}). The $\kappa=4$ bar is ML-DSA-44 under the optional \Q4 discount.}\label{fig:tps}
+\end{figure}
+
+Three observations follow.
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Migration is cheap; PQ spending is expensive.} \emph{Creating} a P2MR or QRT output costs the same as creating a P2TR output (34\,B). Before the sunset, QRT owners spend through the key path at 616\WU. The 2--14$\times$ cost of PQ signatures is incurred only \emph{after} $H_{\mathrm{sun}}$. This is why \Q0 and \Q1 should not wait for a resolution of the capacity question.
+  \item \emph{Statefulness dominates.} Moving from $2^{40}$ to $2^{20}$ signatures per key saves about 900\,B, whereas a stateful path saves about 3.5\,kB. The UTXO model suits few-time keys, which makes SHRINCS-like schemes the most promising primary leaf once standardised. Their fallback should be the hash-based backup leaf of \eqref{eq:twoleaf}.
+  \item \emph{\Q4 recovers part of the loss.} A discount of $\kappa=4$ restores ML-DSA-44 throughput from 14\% to 24\% of the Taproot baseline, at the cost of a $\approx1.7\times$ larger worst-case block in bytes.
+\end{enumerate}
+
+\subsection{SA-CDR overhead and registry state}\label{sec:eval-registry}
+The reference encoding (\cref{sec:q2}) produces:
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item a commitment record of 69\,B, which is 80\,B as an output, or 320\WU;
+  \item \Tier{P} evidence of 45\,B (compressed $pk$);
+  \item \Tier{S} evidence of 90\,B for one input;
+  \item 344\,B for a \Tier{S} reveal covering ten inputs within a 16-transaction plan.
+\end{itemize}
+For a typical single-address rescue, SA-CDR therefore adds about 140\,B of base data (an 80-byte commitment output plus a 57-byte evidence output), or $\approx560$\WU, on top of an ordinary spend. That is less than the cost of a single PQ signature.
+
+Registry state is bounded by block space and expiry:
+\begin{equation}\label{eq:registry}
+  |\mathcal R| \;\le\; \Big\lfloor\frac{W_{\max}}{w_{\mathrm{rec}}}\Big\rfloor\cdot E \;=\; 12{,}500\cdot E\ \text{records},\qquad
+  \mathrm{bytes}(\mathcal R)\le 68\,|\mathcal R| .
+\end{equation}
+With $E=8{,}064$, the adversarial worst case, in which \emph{every} block for eight weeks is filled with commitments, is $1.0\times10^{8}$ records or 6.9\,GB. With $E=2{,}016$ it is 1.7\,GB. Since each record costs a full output's fee, realistic state is orders of magnitude smaller. Records are prunable after expiry, unlike UTXOs.
+
+\subsection{Migration duration}
+Let $N$ be the number of UTXOs to move, $\bar v$ the average marginal virtual size per input, including amortised outputs and overhead, and $f$ the share of block space devoted to migration. Then
+\begin{equation}\label{eq:migration}
+  T_{\mathrm{mig}} \;=\; \frac{N\,\bar v}{f\cdot 10^{6}\,\mathrm{vB}}\cdot T .
+\end{equation}
+
+\begin{table}[t]
+\centering\small
+\caption{Migration duration from \eqref{eq:migration} (days of blocks).}\label{tab:migration}
+\begin{tabular}{@{}l l r r r@{}}
+\toprule
+$N$ (UTXOs) & Input type ($\bar v$) & $f=1$ & $f=0.5$ & $f=0.25$ \\
+\midrule
+\multirow{3}{*}{$1.0\times10^{8}$} & P2WPKH-like (78 vB) & 54 & 108 & 217 \\
+ & P2PKH-like (158 vB) & 110 & 219 & 439 \\
+ & SA-CDR rescue (118 vB) & 82 & 164 & 328 \\
+\midrule
+\multirow{3}{*}{$1.75\times10^{8}$} & P2WPKH-like (78 vB) & 95 & 190 & 379 \\
+ & P2PKH-like (158 vB) & 192 & 384 & 768 \\
+ & SA-CDR rescue (118 vB) & 143 & 287 & 574 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:migration} agrees with the Chaincode range of 76--568 days~\cite{milton2025chaincode}. Migrating the full UTXO set needs months of block space even under optimistic assumptions. Starting the voluntary migration window (\Q1) years before $H_{\mathrm{sched}}$ is therefore a necessity, not a courtesy.
+
+\subsection{Reference implementation and adversarial tests}\label{sec:eval-impl}
+The executable specification (about 1{,}150 lines of Python) implements both $\Vold$ and $\Vnew$ over a simplified transaction model. It preserves every commitment relevant to the rules: Taproot tweaks, tapleaf and tapbranch hashing, BIP-32 derivation and SA-CDR encodings. A \texttt{ShorOracle} returns the private key of any secp256k1 public key created in the simulation, standing in for a CRQC. \Cref{tab:tests} lists the twenty-two scenarios. All pass.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Adversarial scenario tests of the reference implementation (\texttt{test\_quasar.py}). ``$\AQ$'' has a Shor oracle in every scenario.}\label{tab:tests}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X c@{}}
+\toprule
+ID & Scenario and expected outcome & Result \\
+\midrule
+t01 & P2MR (ML-DSA-44 + SLH-DSA backup): owner spends; forgery with another PQ key rejected by $\Vnew$, accepted by $\Vold$ (anyone-can-spend) & pass \\
+t02 & Hybrid AND leaf: $\AQ$ forges the Schnorr half but not the ML-DSA half $\Rightarrow$ rejected & pass \\
+t03 & QRT: key path valid before sunset; after sunset $\AQ$'s key-path spend rejected, owner's PQ-leaf spend valid & pass \\
+t04 & \Tier{P} in-flight: owner commits, matures, reveals; $\AQ$ learns $pk$ from the mempool, re-commits and replays $\Rightarrow$ ``not earliest commitment'' & pass \\
+t05 & Reused HD key: $\AQ$ pre-commits \Tier{P}; watchtower sees locator; owner answers with \Tier{S} at $m/84'/0'$ and wins the race (\cref{prop:override}) & pass \\
+t06 & Leaked account xpub $+$ Shor $\Rightarrow$ account xpriv used as \Tier{S} evidence $\Rightarrow$ rejected by the hardened-boundary rule & pass \\
+t07 & P2PK under $\Pi\in\{\textsf{OPEN},\textsf{FREEZE},\textsf{HOURGLASS}\}$ behaves as specified & pass \\
+t08 & Canary spend pulls $H_{\mathrm{sun}}$ forward; a victim's legacy spend after $h_{\mathrm{canary}}+G$ requires evidence & pass \\
+t09 & Differential soft-fork test, 400 random transactions: $\Vnew$ accepted 144, $\Vold$ 280, violations ($\Vnew\wedge\neg\Vold$) \textbf{0} & pass \\
+t10 & Encoding sizes: record 69\,B, \Tier{P} 45\,B, \Tier{S} 90\,B (one input) & pass \\
+t11 & BIP-360 depth-zero tree is anyone-can-spend; two-leaf output spendable via SLH-DSA backup, junk witness rejected & pass \\
+\midrule
+t12 & \Q5: non-HD P2PK owner signs one pre-cutoff attestation (PQ-key mode). After the sunset (\textsf{FREEZE}): Shor spend frozen; post-cutoff forged attestation ignored; junk registrations ignored; owner's ML-DSA spend valid; adversary reusing the owner's opening with its own PQ key rejected & pass \\
+t13 & \Q5 recovery-code mode (ECC-only device): $r$ revealed in the mempool; replayed opening with a new plan loses on $(h_{\mathrm{reg}},h_{\mathrm{open}})$ & pass \\
+t14 & Stealth CRQC: (a) registers after the owner, opens first $\Rightarrow$ owner overrides within $\Delta_E$; (b) registers before the owner $\Rightarrow$ adversary wins (limitation L7) & pass \\
+t15 & Pre-signed, time-locked will notarised by wtxid: valid after the sunset once opened; altered outputs rejected; post-cutoff notarisation ignored; early broadcast rejected by \texttt{nLockTime} & pass \\
+t16 & \textsf{CLAIM} policy: public Tier-0 claims on two P2PK coins; registered owner spends first; unregistered dormant coin released after $\Delta_0$ & pass \\
+t17 & Differential soft-fork test with \Q5 objects (300 transactions): $\Vnew$ accepted 54, $\Vold$ 158, violations \textbf{0} & pass \\
+t18 & \Q5 encoding sizes (\cref{tab:q5cost}) & pass \\
+\midrule
+t19 & v2: one 36-byte anchor posted \emph{before} activation covers 1{,}024 registrations; uncompressed P2PK key; owner spends with SLH-DSA (hash-only); post-cutoff forged anchor ignored & pass \\
+t20 & v2: canary grace --- $G=6$ blocks blocks theft of exposed coins; the v1 value $G=4{,}320$ lets it succeed & pass \\
+t21 & v2: Electrum-style $m/0/i$ wallet --- master xprv rejected, seed tier accepted & pass \\
+t22 & v2: over-long derivation path (100 steps) and Merkle path (40) rejected before expensive work & pass \\
+\midrule
+t23 & v2.1 Shield-Strict, all 15 account classes, fast and slow owners: \textbf{0} stolen; the CRQC-before-trigger run shows obstruction O3 (\cref{tab:shieldsim}) & pass \\
+t24 & v2.1 Shield-Hidden: hidden key unlocks; squat on an on-chain-exposed key rejected; contested record frozen; dormant owner of an off-chain-leaked key loses (documented residual) & pass \\
+t25 & v2.1 reveal burn: re-use of a revealed \Tier{S} secret after record expiry rejected (accepted in v2.0) & pass \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Scenario t06 deserves a remark. The first version of our rules, without \cref{rule:hardened}, \emph{accepted} the forgery: the test was written to document the expected security property and failed. Analysing the failure produced \cref{lem:hardened} and \cref{rule:hardened}. The episode illustrates the value of executable specifications with adversarial oracles for consensus design.

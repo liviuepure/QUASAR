@@ -1,0 +1,283 @@
+\section{The \textsc{QUASAR} Framework}\label{sec:design}
+
+\subsection{Design goals}
+\begin{enumerate}[label=(G\arabic*),leftmargin=2.2em]
+  \item \textbf{Soft-fork only.} Every layer satisfies \cref{def:softfork}, and no layer ever has to be reversed.
+  \item \textbf{Immediate readiness.} Users can prepare \emph{before} any activation.
+  \item \textbf{Complete coverage.} The framework provides a PQ spend path for new outputs, for unexposed legacy outputs (including protection during migration), for exposed HD-derived outputs and --- through \Q5 --- for legacy and immutable wallets.
+  \item \textbf{No trusted parties.} No custodians, oracles or committees are involved; commitments can be posted by anyone.
+  \item \textbf{Bounded resources.} Validation time per weight unit does not exceed today's worst case, and consensus state added by rescue is bounded and prunable.
+  \item \textbf{Algorithm agility.} Schemes can be added, or deprecated after cryptanalysis, without a new output type.
+  \item \textbf{Explicit politics.} Decisions that cannot be resolved technically are isolated in named parameters.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  layer/.style={draw=#1,fill=#1!8,rounded corners=2pt,minimum height=0.95cm,text width=11.6cm,align=left,font=\small,inner sep=4pt},
+  tag/.style={fill=#1,text=white,font=\bfseries\small,minimum width=1.05cm,minimum height=0.95cm,rounded corners=2pt}]
+\node[layer=qgrey] (q0) {\textbf{Q0 Quantum-Ready Taproot} --- wallet convention: dormant PQ leaf (\texttt{0xC2}) in every new P2TR/P2MR tree. \emph{No consensus change; usable now.}};
+\node[layer=qblue,below=0.18cm of q0] (q1) {\textbf{Q1 PQ-tapscript + P2MR} --- leaf v.\ \texttt{0xC2}; \op{OP_CHECKSIGPQ}/\op{VERIFY}/\op{ADD}; algorithm byte; element limit 8\,KiB; cost $c_{\mathrm{alg}}$. \emph{Soft fork \#1.}};
+\node[layer=qteal,below=0.18cm of q1] (q2) {\textbf{Q2 SA-CDR registry} --- commitments $(\Loc,\Com)$; evidence \Tier{P}/\Tier{S}; earliest-wins; hardened boundary; $\Delta_S<\Delta_P$. \emph{Soft fork \#2 (rules dormant until Q3).}};
+\node[layer=qorange,below=0.18cm of q2] (q3) {\textbf{Q3 Canary-bounded sunset} --- $H_{\mathrm{sun}}=\min(H_{\mathrm{sched}},h_{\mathrm{canary}}+G)$; ECC spends require SA-CDR; policy $\Pi$ for P2PK. \emph{Part of soft fork \#2.}};
+\node[layer=qred,below=0.18cm of q3] (q4) {\textbf{Q4 Optional capacity extension} --- PQ-witness commitment with discount $\kappa$. \emph{Separate, optional soft fork.}};
+\node[layer=violet,below=0.18cm of q4] (q5) {\textbf{Q5 Legacy \& immutable wallets} --- hidden pre-cutoff attestations (\Tier{E}); wtxid notarisation of pre-signed transactions; \textsf{CLAIM} policy. \emph{Part of soft fork \#2.}};
+\foreach \n/\c/\t in {q0/qgrey/Q0,q1/qblue/Q1,q2/qteal/Q2,q3/qorange/Q3,q4/qred/Q4,q5/violet/Q5}{
+  \node[tag=\c,left=0.12cm of \n] {\t};}
+\draw[-{Stealth},thick,qgrey] ($(q0.north east)+(0.3,0)$) -- node[midway,right,font=\scriptsize,align=left]{time /\\ activation\\ order} ($(q5.south east)+(0.3,0)$);
+\end{tikzpicture}
+\caption{The \textsc{QUASAR} layers. \Q0 needs no consensus change; \Q1--\Q4 are soft forks that compose conjunctively (\cref{lem:compose}).}\label{fig:layers}
+\end{figure}
+
+\subsection{\Q0: Quantum-Ready Taproot (QRT)}\label{sec:q0}
+The cheapest protection is the one deployed before it is needed. In QRT, a wallet derives for every new Taproot (or P2MR) address a PQ key pair $(\pk^{\mathrm{pq}},\sk^{\mathrm{pq}})$ and places a leaf
+\begin{equation}\label{eq:qrt-leaf}
+  \ell_{\mathrm{pq}} = \big(v=\texttt{0xC2},\; s=\langle \mathit{alg}\,\|\,\pk^{\mathrm{pq}}\rangle\ \op{OP_CHECKSIGPQ}\big)
+\end{equation}
+in its script tree, together with any ordinary leaves. The resulting output key is $Q=P+H_{\textsf{TapTweak}}(x(P)\|m)G$, as in \eqref{eq:taptweak}. Until \Q3 activates, the owner spends through the key path at the usual cost (64-byte witness). After \Q3 the key path is closed and the owner spends through $\ell_{\mathrm{pq}}$.
+
+\paragraph{Safety before activation.} Leaf version \texttt{0xC2} is unknown to current consensus, so revealing $\ell_{\mathrm{pq}}$ before \Q1 activates would make the coin anyone-can-spend (hook H1). QRT wallets therefore \emph{must not} spend through $\ell_{\mathrm{pq}}$ before activation. Since the leaf is hidden behind $Q$ and contains a high-entropy $\pk^{\mathrm{pq}}$, nobody else can reveal it either. The hiding property of Taproot in the QROM~\cite{ruffing2025taproot} guarantees this even against $\AQ$.
+
+\paragraph{PQ key derivation.} PQ keys are derived from the wallet's BIP-32 tree so that they are covered by the existing seed backup. For a hardened account node $(k_a,c_a)$, algorithm identifier $\mathit{alg}$ and index $i$:
+\begin{equation}\label{eq:pqderive}
+  \xi_{\mathit{alg},i} \;=\; \mathrm{HMAC\text{-}SHA512}\big(c_a,\; \texttt{"QUASAR/PQ"}\,\|\,\mathit{alg}\,\|\,\mathrm{ser}_{32}(i)\,\|\,\mathrm{ser}_{256}(k_a)\big)_{[0:32]},
+\end{equation}
+\begin{equation}
+  (\pk^{\mathrm{pq}}_{i},\sk^{\mathrm{pq}}_{i}) \;=\; \mathsf{KeyGen}^{\mathrm{internal}}_{\mathit{alg}}(\xi_{\mathit{alg},i}),
+\end{equation}
+where $\mathsf{KeyGen}^{\mathrm{internal}}$ is the seed-deterministic key generation of FIPS~204 (or the expansion of $\xi$ into $(\textsf{SK.seed},\textsf{SK.prf},\textsf{PK.seed})$ for FIPS~205). Because \eqref{eq:pqderive} depends on $k_a$, a holder of the account xpub cannot derive PQ secrets. The corollary is that watch-only software must receive explicit PQ public keys, since neither lattice nor hash-based schemes support efficient non-hardened public derivation~\cite{kudinov2025hbs}.
+
+\subsection{\Q1: PQ-tapscript and P2MR}\label{sec:q1}
+\Q1 defines the semantics of leaf version \texttt{0xC2}, in both Taproot (witness v1) and P2MR (witness v2) trees. It also activates BIP-360 P2MR if that has not happened independently.
+
+\paragraph{Semantics.} PQ-tapscript is BIP-342 tapscript with four modifications.
+\begin{enumerate}[label=(\alph*),leftmargin=1.8em]
+  \item \emph{Element size.} The stack-element limit is raised from 520\,B to $L_{\mathrm{pq}}=8{,}192$\,B, both for initial-stack elements and for pushes. This accommodates ML-DSA-65 signatures (3{,}309\,B), SLH-DSA-128s signatures (7{,}856\,B) and the SHRINCS fallback (5{,}777\,B).
+  \item \emph{Opcodes.} Three former \op{OP_SUCCESSx} codes receive semantics:
+  \op{OP_CHECKSIGPQ} (\texttt{0xbb}),
+  \op{OP_CHECKSIGPQVERIFY} (\texttt{0xbc}) and
+  \op{OP_CHECKSIGPQADD} (\texttt{0xbd}).
+  They mirror \op{OP_CHECKSIG}, \op{OP_CHECKSIGVERIFY} and \op{OP_CHECKSIGADD} of BIP-342, including the rule that a non-empty invalid signature fails the script (for SUF-style determinism and batch validation).
+  \item \emph{Algorithm agility.} A PQ public key is the byte string $\mathit{alg}\,\|\,\pk$. Registered identifiers are listed in \cref{tab:algreg}. An \emph{unknown} identifier with a non-empty signature evaluates to success. This mirrors BIP-342's unknown public-key types and leaves room for future soft forks.
+  \item \emph{Signature message.} For algorithm $\mathit{alg}$, the signed message is the BIP-341 \textsf{TapSighash} of $\mathit{SigMsg}(\mathit{hash\_type},\mathit{ext\_flag}=1)$ with \textsf{key\_version} $=\mathit{alg}$. It is passed to the FIPS verification algorithm in \emph{pure} mode with context string $\texttt{"BTC/QUASAR/v1"}$:
+  \begin{align}
+    m_{\mathrm{pq}} &= H_{\textsf{TapSighash}}\big(\texttt{0x00}\,\|\,\mathit{SigMsg}\,\|\,\mathit{tapleaf\_hash}\,\|\,\mathit{alg}\,\|\,\mathit{codesep\_pos}\big), \label{eq:pqmsg}\\
+    &\mathsf{Verify}_{\mathit{alg}}(\pk, m_{\mathrm{pq}}, \mathit{sig}, \mathit{ctx}) \stackrel{?}{=} 1. \nonumber
+  \end{align}
+  The leaf version enters through $\mathit{tapleaf\_hash}$ and the algorithm through \textsf{key\_version}. Together with the FIPS context string, this provides domain separation between algorithms, leaf versions and chains.
+\end{enumerate}
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{\Q1 algorithm registry and validation-weight costs. $c_{\mathrm{alg}}=\lceil 50\, t_{\mathrm{alg}}/t_{\mathrm{Schnorr}}\rceil$, rounded, from the measurements of \cref{tab:bench} (portable C; a conservative upper bound).}\label{tab:algreg}
+\begin{tabular}{@{}c l r r r l@{}}
+\toprule
+$\mathit{alg}$ & Scheme & $|pk|$ & $|\mathit{sig}|$ & $c_{\mathrm{alg}}$ & Role \\
+\midrule
+\texttt{0x01} & ML-DSA-44 & 1{,}312 & 2{,}420 & 200 & optional (lattice; v1 primary) \\
+\texttt{0x02} & ML-DSA-65 & 1{,}952 & 3{,}309 & 320 & high-security lattice \\
+\texttt{0x03} & FN-DSA-512 & 897 & 666 & (TBD) & reserved until FIPS 206 \\
+\texttt{0x04} & SLH-DSA-SHA2-128s & 32 & 7{,}856 & 460 & \textbf{primary in v2} (hash only) \\
+\texttt{0x05} & SLH-DSA-128-24 / KN-$2^{40}$ & 32 & 3{,}856--4{,}036 & (TBD) & reserved: reduced-$q$ hash-based \\
+\texttt{0x06} & SHRINCS & 48 & 548 / 5{,}777 & (TBD) & reserved: stateful + fallback \\
+\texttt{0x07}--\texttt{0xFF} & --- & --- & --- & --- & unknown $\Rightarrow$ success \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Validation-weight schedule.}\label{sec:q1-cost}
+Each PQ check with a non-empty signature deducts $c_{\mathrm{alg}}$ from the tapscript budget $\beta$ of \eqref{eq:budget}, and the budget is initialised with the full witness size. A scheme is \emph{budget-safe} if a single check is always affordable from the witness bytes it consumes:
+\begin{equation}\label{eq:budgetsafe}
+  c_{\mathrm{alg}} \;\le\; |\mathit{sig}_{\mathit{alg}}| \qquad (\text{every registered scheme satisfies this by at least }5\times).
+\end{equation}
+A scheme is \emph{DoS-neutral} if its verification time per budget unit does not exceed that of Schnorr:
+\begin{equation}\label{eq:dosneutral}
+  \frac{t_{\mathit{alg}}}{c_{\mathit{alg}}} \;\le\; \frac{t_{\mathrm{Schnorr}}}{50}.
+\end{equation}
+The schedule $c_{\mathrm{alg}}=\lceil 50\,t_{\mathrm{alg}}/t_{\mathrm{Schnorr}}\rceil$ makes \eqref{eq:dosneutral} hold by construction. \Cref{sec:eval-dos} shows that the binding constraint for PQ schemes is actually block weight rather than budget, which gives an even stronger bound.
+
+\paragraph{Two-leaf rule and cryptographic diversity.} Under BIP-360 v0.12, a P2MR tree of depth zero is anyone-can-spend~\cite{bip360}. \textsc{QUASAR} wallets therefore commit to \emph{at least two} leaves. In v1 the recommended pair was a lattice primary leaf (ML-DSA-44) with a hash-based backup leaf (SLH-DSA-SHA2-128s). \textbf{v2 reverses this} (\cref{sec:reanalysis}): every output must contain a hash-based leaf, and the hash-only profile (all leaves hash-based) is the recommended default for long-term holdings. Once standardised, SLH-DSA-128-24 ($2^{24}$ signatures, 3{,}856\,B, the same weight as ML-DSA-44) or SHRINCS replace SLH-DSA-128s as the primary. A lattice leaf may be added for cheaper spending, but never as the only leaf. The v1 pair, kept here as an example of the encoding, is:
+\begin{align}
+  k_{\mathrm{ML}} &= H_{\textsf{TapLeaf}}\big(\texttt{0xC2}\,\|\,\mathrm{cs}(|s_{\mathrm{ML}}|)\,\|\,s_{\mathrm{ML}}\big), & s_{\mathrm{ML}} &= \langle\texttt{0x01}\|\pk_{\mathrm{ML}}\rangle\ \op{OP_CHECKSIGPQ},\nonumber\\
+  k_{\mathrm{SLH}} &= H_{\textsf{TapLeaf}}\big(\texttt{0xC2}\,\|\,\mathrm{cs}(|s_{\mathrm{SLH}}|)\,\|\,s_{\mathrm{SLH}}\big), & s_{\mathrm{SLH}} &= \langle\texttt{0x04}\|\pk_{\mathrm{SLH}}\rangle\ \op{OP_CHECKSIGPQ},\nonumber\\
+  r &= H_{\textsf{TapBranch}}\big(\min(k_{\mathrm{ML}},k_{\mathrm{SLH}})\,\|\,\max(k_{\mathrm{ML}},k_{\mathrm{SLH}})\big). \label{eq:twoleaf}
+\end{align}
+A spend reveals only the leaf used, so the depth-1 control block costs 33\,B. If lattice cryptanalysis advances --- the July 2026 withdrawal of the lattice scheme HAWK from NIST's additional-signature process after a key-recovery attack is a reminder that it can~\cite{nistir8610,zakharov2026lattice} --- owners fall back to the hash-based leaf without moving coins.
+
+\paragraph{Hybrid leaves.} For the transition period, a leaf may require both signatures (AND-combiner):
+\begin{equation}\label{eq:hybrid}
+  s_{\mathrm{hyb}} = \langle x(K)\rangle\ \op{OP_CHECKSIGVERIFY}\ \langle \mathit{alg}\|\pk^{\mathrm{pq}}\rangle\ \op{OP_CHECKSIGPQ},
+\end{equation}
+at a cost of 99 extra witness bytes. A forger must break both schemes, so security is the \emph{maximum} of the two~\cite{rfc9955}. Both components sign the same $\mathit{SigMsg}$ with distinct \textsf{key\_version}, which yields weak non-separability.
+
+\subsection{\Q2: Secret-Anchored Commit--Delay--Reveal (SA-CDR)}\label{sec:q2}
+\Q2 provides a post-quantum spending path for outputs whose authorisation is an ECC signature but which admit a rescue secret (\cref{def:rescue-secret}). Its consensus rules are \emph{dormant} until the sunset of \Q3. Before the sunset, legacy spends need no rescue evidence, but commitments are already recorded, so owners can pre-commit at leisure.
+
+\subsubsection{Objects}
+Let $\tau\in\{\textsf{P},\textsf{S}\}$ be an evidence tier and $w$ a rescue secret.
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\Tier{P} (preimage):} $w$ opens a \emph{hash commitment} contained in the output. Here $w=pk$ for P2PKH/P2WPKH, $w$ = redeem/witness script for P2SH/P2WSH, and $w=(x(P)\,\|\,m)$ for P2TR, checked via \eqref{eq:taptweak}.
+  \item \textbf{\Tier{S} (seed):} $w=(k_a\,\|\,c_a)$ is an extended private key at a BIP-32 node $a$. Each spent key must be derivable from $a$ by a path that \emph{contains at least one hardened step} (\cref{rule:hardened}).
+\end{itemize}
+Define the \emph{locator}, the \emph{commitment} and the \emph{effect} of a reveal transaction:
+\begin{align}
+  \Loc(\tau,w) &= H_{\textsf{QUASAR/Locator}}(\tau\,\|\,w), \label{eq:loc}\\
+  \Com(\tau,w,R) &= H_{\textsf{QUASAR/Commit}}(\tau\,\|\,w\,\|\,R), \label{eq:com}\\
+  \Eff(\mathit{tx}) &= H_{\textsf{QUASAR/Effect}}\Big(\mathrm{sort}\big(\{o_i\}_{i}\big)\,\big\|\,\{(a_j,\sigma_j)\}_{j\notin\mathcal E(\mathit{tx})}\Big), \label{eq:eff}
+\end{align}
+where $\mathcal E(\mathit{tx})$ is the set of evidence outputs. For a rescue spread over transactions $\mathit{tx}_1,\dots,\mathit{tx}_q$, the \emph{plan root} is the Merkle root
+\begin{equation}\label{eq:plan}
+  R = \mathrm{MerkleRoot}\big(H_{\textsf{QUASAR/PlanLeaf}}(\Eff(\mathit{tx}_1)),\dots,H_{\textsf{QUASAR/PlanLeaf}}(\Eff(\mathit{tx}_q))\big).
+\end{equation}
+
+Excluding evidence outputs from $\Eff$ breaks what would otherwise be a circular dependency. The evidence references the commitment, the commitment hashes the plan, and the plan describes the transaction. Including the evidence in the plan would make the commitment depend on itself.
+
+\paragraph{On-chain encodings.} A \emph{commitment record} is a 69-byte \texttt{OP\_RETURN} payload:
+\begin{equation}\label{eq:record}
+  \texttt{"QSR1"}\,\|\,\tau\,\|\,\Loc(\tau,w)\,\|\,\Com(\tau,w,R).
+\end{equation}
+It carries no signature and may be posted by \emph{anyone}, for example a fee-paying relay service, since it reveals nothing about $w$ or $R$. An \emph{evidence blob} is an \texttt{OP\_RETURN} payload in the reveal transaction:
+\begin{equation}\label{eq:evidence}
+  \texttt{"QSR2"}\,\|\,\tau\,\|\,\mathrm{cs}(|w|)\|w\,\|\,\iota\,\|\,\mathrm{path}_{\mathrm{plan}}\,\|\,\{(i,\pi_i)\}_{i\in I},
+\end{equation}
+where $\iota$ is the transaction's index in the plan, $\mathrm{path}_{\mathrm{plan}}$ its Merkle path, and $\pi_i$ the relative derivation path for each input $i$ covered by a \Tier{S} blob.
+
+\subsubsection{Consensus rules}
+Let $\mathcal R$ be the registry, a map from locators to lists of records $(h,\tau,\Loc,\Com)$, with parameters $\Delta_S<\Delta_P$ (maturity delays) and $E$ (expiry).
+
+\begin{rulebox}[Recording]\label{rule:record}
+At heights $h\ge H_{\Q2}$, every \texttt{OP\_RETURN} output of a valid transaction whose payload has the form \eqref{eq:record} appends $(h,\tau,\Loc,\Com)$ to $\mathcal R[\Loc]$. A record is \emph{live} at height $h'$ if $h'-h<E$.
+\end{rulebox}
+
+\begin{rulebox}[Binding]\label{rule:binding}
+Evidence $(\tau,w,\ldots)$ \emph{covers} input $i$, spending output $o$, iff $F_\tau(w,\pi_i)$ equals the authorisation commitment of $o$:
+\begin{itemize}[nosep]
+  \item \Tier{P}: $\mathrm{HASH160}(w)=h_o$ (P2PKH/P2WPKH); $\mathrm{SHA256}(w)$ or $\mathrm{HASH160}(w)$ equals the script hash (P2WSH/P2SH); $x\big(P+H_{\textsf{TapTweak}}(x(P)\|m)G\big)=x(Q_o)$ for $w=(x(P)\|m)$ (P2TR);
+  \item \Tier{S}: $k_i=\mathsf{CKD}^{*}(k_a,c_a,\pi_i)$ and $k_iG$ (or its BIP-86 tweak, or $\mathrm{HASH160}$) matches $o$, where $\mathsf{CKD}^{*}$ iterates \eqref{eq:ckd}.
+\end{itemize}
+\end{rulebox}
+
+\begin{rulebox}[Hardened boundary]\label{rule:hardened}
+\Tier{S} evidence covers input $i$ only if $\pi_i$ contains at least one index $\ge 2^{31}$.
+\end{rulebox}
+
+\begin{rulebox}[Earliest-wins]\label{rule:earliest}
+Let $\mathcal R^{\mathrm{live}}[\Loc]$ be the live records for $\Loc(\tau,w)$ in order of inclusion. The reveal is admissible only if the \emph{first} such record $r^{\star}$ satisfies $r^{\star}.\Com=\Com(\tau,w,R)$, where $R$ is recomputed from $\Eff(\mathit{tx})$ and $\mathrm{path}_{\mathrm{plan}}$.
+\end{rulebox}
+
+\begin{rulebox}[Maturity]\label{rule:maturity}
+$h - r^{\star}.h \ge \Delta_\tau$.
+\end{rulebox}
+
+\begin{rulebox}[Additivity]\label{rule:additivity}
+The input must still satisfy its legacy spending predicate $\pi^{\mathsf R}_{\sigma}$ (the vestigial ECC signature of \cref{cor:vestigial}).
+\end{rulebox}
+
+\Cref{alg:rescue} assembles these rules.
+
+\begin{algorithm}[t]
+\caption{\textsc{ValidateRescueInput}$(\mathit{tx}, i, o, h, \mathcal R)$ --- \Q2 rules for an ECC-authorised input after the sunset}\label{alg:rescue}
+\begin{algorithmic}[1]
+\Require $\pi^{\mathsf R}_{\sigma(o)}(\mathit{tx},i)=1$ \Comment{Rule~\ref{rule:additivity}: vestigial legacy check}
+\State $\mathcal{B}\gets\{\,\beta\in\textsc{EvidenceOutputs}(\mathit{tx}) : \textsc{Binds}(\beta,i,o)\,\}$ \Comment{Rules~\ref{rule:binding},~\ref{rule:hardened}}
+\If{$\mathcal B=\emptyset$} \Return \textsf{invalid}("no evidence") \EndIf
+\State $(\tau,w,\iota,\mathrm{path}_{\mathrm{plan}},\cdot)\gets$ first element of $\mathcal B$
+\State $L\gets\Loc(\tau,w)$;\quad $\mathcal L\gets[\,r\in\mathcal R[L] : h-r.h<E\,]$ sorted by $r.h$
+\If{$\mathcal L=\emptyset$} \Return \textsf{invalid}("no live commitment") \EndIf
+\State $r^\star\gets\mathcal L[0]$ \Comment{Rule~\ref{rule:earliest}}
+\State $R\gets\textsc{MerkleRootFromPath}\big(H_{\textsf{QUASAR/PlanLeaf}}(\Eff(\mathit{tx})),\mathrm{path}_{\mathrm{plan}}\big)$
+\If{$r^\star.\Com\neq\Com(\tau,w,R)$} \Return \textsf{invalid}("not earliest commitment") \EndIf
+\If{$h-r^\star.h<\Delta_\tau$} \Return \textsf{invalid}("immature") \EndIf \Comment{Rule~\ref{rule:maturity}}
+\State \Return \textsf{valid}
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Why tiers and asymmetric delays}
+\Tier{P} evidence is \emph{weak}: its secret ($pk$) may have leaked off-chain (\cref{sec:asymmetry}). \Tier{S} evidence is \emph{strong}: a hardened ancestor secret is a hash commitment that no public key and no Shor computation can open (\cref{lem:hardened}). Setting $\Delta_S<\Delta_P$ creates an \emph{override window}
+\begin{equation}\label{eq:window}
+  W_{\mathrm{ovr}} \;=\; \Delta_P - \Delta_S .
+\end{equation}
+Suppose $\AQ$ posts a \Tier{P} claim at height $h_A$ using a leaked $pk$. Its locator $\Loc(\textsf{P},pk)$ is public and computable by the owner, so an owner (or a watchtower) that scans for the locators of its own keys detects the claim. The owner then posts a \Tier{S} commitment at any $h_O < h_A + W_{\mathrm{ovr}}$, which matures at $h_O+\Delta_S < h_A+\Delta_P$. The owner's reveal therefore spends the coins before $\AQ$'s claim matures (\cref{prop:override}). \Cref{fig:sacdr} illustrates the race.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.62cm,y=0.9cm,font=\small]
+\draw[-{Stealth},thick] (0,0) -- (20.5,0) node[right]{height};
+\foreach \x in {0,2,...,20} \draw (\x,0.08)--(\x,-0.08);
+% owner verticals first (so the attacker bar is drawn over them)
+\draw[qteal,thick] (6,0)--(6,2.9); \node[below,qteal] at (6,-0.1) {$h_O$};
+\draw[qteal,thick] (10,0)--(10,2.9); \node[below,qteal] at (10,-0.1) {$h_O{+}\Delta_S$};
+% attacker
+\fill[qred!15] (2,0.9) rectangle (16,1.5);
+\node[anchor=west,font=\scriptsize,qred!80!black] at (2.1,1.2) {$\AQ$: \Tier{P} commitment, $\Loc$ public, waits $\Delta_P$};
+\draw[qred,thick] (2,0)--(2,1.5); \node[below,qred] at (2,-0.1) {$h_A$};
+\draw[qred,thick,dashed] (16,0)--(16,1.5); \node[below,qred] at (16,-0.1) {$h_A{+}\Delta_P$};
+% owner
+\fill[qteal!18] (6,2.3) rectangle (10,2.9);
+\node[font=\scriptsize,qteal!60!black] at (8,2.6) {owner: \Tier{S}};
+\node[draw=qteal,fill=white,font=\scriptsize,align=center,anchor=west] (rev) at (11.2,3.4) {reveal mined:\\ coins moved to P2MR};
+\draw[-{Stealth},qteal,thick] (10,2.9) -- (rev.west);
+% watchtower
+\draw[-{Stealth},dotted,thick] (2.3,1.55) to[bend left=20] (5.9,2.6);
+\node[font=\scriptsize,anchor=west] at (0,3.3) {watchtower sees $\Loc(\textsf{P},pk)$ on chain};
+% window
+\draw[decorate,decoration={brace,amplitude=4pt,mirror},qorange,thick] (2,-0.75)--(14,-0.75) node[midway,below=4pt,font=\scriptsize,qorange!80!black]{override window $W_{\mathrm{ovr}}=\Delta_P-\Delta_S$ for the owner's commitment};
+\end{tikzpicture}
+\caption{SA-CDR race between an adversary who claims an HD-wallet output using a leaked public key (\Tier{P}) and the owner who answers with a hardened ancestor secret (\Tier{S}). Because $\Delta_S<\Delta_P$, any owner commitment placed within the override window matures first.}\label{fig:sacdr}
+\end{figure}
+
+\paragraph{Default parameters.} We propose $\Delta_S=144$ (one day, far beyond observed reorganisation depths), $\Delta_P=2{,}016$ (two weeks, giving $W_{\mathrm{ovr}}=1{,}872$ blocks $\approx13$ days of watchtower reaction time) and $E=4\Delta_P=8{,}064$ blocks. The expiry bounds registry state (\cref{sec:eval-registry}).
+
+\paragraph{Batching and fees.} One \Tier{S} commitment covers every output of a wallet subtree. Revealing $w$ exposes the whole subtree below $a$ to classical theft, however, so the plan must move \emph{all} of its UTXOs at once (a requirement also noted for DropKick~\cite{conduition2026dropkick}). Plans spanning many transactions are supported through \eqref{eq:plan}. Fee payment does not create a chicken-and-egg problem. Commitments can be posted by third parties, because they carry no authority. The reveal can pay them through an output committed in $R$, which gives a trust-free, atomic bounty.
+
+\paragraph{Optional \Tier{Z}.} A zero-knowledge proof of seed knowledge bound to $\Eff(\mathit{tx})$ through Fiat--Shamir~\cite{osuntokun2026stark} is effectively a PQ signature. It would need neither delay nor commitment, and it would reveal nothing. It costs about 223\,kB per (aggregated) proof and introduces a complex new verifier into consensus. \textsc{QUASAR} reserves tier identifier $\textsf{Z}=3$ for it but does not depend on it.
+
+\subsection{\Q3: Canary-bounded sunset}\label{sec:q3}
+\paragraph{Sunset height.} \Q3 fixes a scheduled height $H_{\mathrm{sched}}$ (we suggest at least three years after \Q1 activation, in line with BIP-361 Phase~A~\cite{bip361}) and a \emph{canary} outpoint $o_c$, locked to a nothing-up-my-sleeve key
+\begin{equation}\label{eq:nums}
+  K_c = \mathrm{lift\_x}\big(\min\{\,j : H_{\textsf{QUASAR/Canary}}(\texttt{"v1"}\|\mathrm{ser}_{32}(j)) \text{ is a valid x-coordinate}\,\}\big),
+\end{equation}
+whose discrete logarithm is unknown. The output can be funded by public donations as a bounty. The effective sunset height is
+\begin{equation}\label{eq:sunset}
+  H_{\mathrm{sun}} \;=\; \min\big(H_{\mathrm{sched}},\; h_{\mathrm{canary}}+G\big),
+\end{equation}
+where $h_{\mathrm{canary}}$ is the height at which $o_c$ is spent with a valid BIP-340 signature and $G$ is a grace period (default 6 blocks in v2). In v1 we proposed $G=4{,}320$ blocks ($\approx30$ days). The re-analysis showed that this is a free-theft window: a proven CRQC could sweep every exposed coin with plain ECC signatures until $h_{\mathrm{canary}}+G$ (scenario t20). Owners of unexposed keys need no grace, because SA-CDR works immediately. Spending $o_c$ proves an ECDLP break, or a break of SHA-256 or of the try-and-increment encoding. Only an \emph{earlier} sunset can result, never a later one, so the trigger cannot be gamed to delay protection. A rational stealth attacker may never claim the canary, which is why $H_{\mathrm{sched}}$ remains as an upper bound~\cite{wuille2026tripwire}.
+
+\paragraph{Rules after the sunset.} For $h\ge H_{\mathrm{sun}}$:
+\begin{enumerate}[label=(S\arabic*),leftmargin=2em]
+  \item Spends of P2PKH, P2WPKH, P2SH, P2WSH and P2TR via key path or via \texttt{0xC0} leaves (in P2TR and P2MR) are valid only if \cref{alg:rescue} accepts every such input.
+  \item Spends via \texttt{0xC2} leaves (PQ-tapscript) are unaffected.
+  \item Outputs with an exposed key and no hash commitment (P2PK, bare multisig) follow the policy parameter
+  \begin{equation}\label{eq:policy}
+    \Pi\in\{\textsf{OPEN},\ \textsf{FREEZE},\ \textsf{HOURGLASS}(r),\ \textsf{CLAIM}(\Delta_0)\},
+  \end{equation}
+  except that \Tier{S} evidence, \Tier{E} evidence and notarised transactions are accepted for them (\cref{sec:q5}). \textsf{CLAIM} is defined in \cref{sec:q5-dormant}. \textsf{OPEN} leaves them spendable by plain ECC signature. \textsf{FREEZE} makes them unspendable. \textsf{HOURGLASS}($r$) caps the value of such spends at $r$ satoshis per block~\cite{beast2025hourglass,casey2026hourglass}.
+\end{enumerate}
+Optionally, following BIP-361 Phase~A, a rule activated at some $H_A<H_{\mathrm{sun}}$ may forbid \emph{creating} new outputs of the vulnerable types. Being a restriction, this is also a soft fork.
+
+\subsection{\Q4: Optional capacity extension}\label{sec:q4}
+PQ signatures cost $1.9$--$13.8\times$ the weight of a Taproot spend (\cref{tab:weights}). A soft fork cannot raise $W_{\max}$ as seen by old nodes. It can, however, move PQ signature bytes into a new structure committed in the coinbase, exactly as SegWit moved witness data. Old SegWit nodes then do not count those bytes at all, and new nodes count them at a discount $\kappa$~\cite{wuille2026pqwitness}. The new weight is
+\begin{equation}\label{eq:kappa}
+  w_\kappa(\mathit{tx}) = 4|\mathit{tx}|_b + |\mathit{tx}|_{w\setminus\mathrm{pq}} + \tfrac{1}{\kappa}|\mathit{tx}|_{\mathrm{pq}},\qquad
+  \sum_{B} w_\kappa \le W_{\max}.
+\end{equation}
+This is an effective block-size increase. It raises bandwidth, storage and initial-block-download cost, and history shows such changes are contentious. \textsc{QUASAR} therefore keeps \Q4 \emph{separate and optional}, and \cref{sec:eval-weights} quantifies its effect for $\kappa=4$.
+
+\subsection{Activation plan}\label{sec:activation}
+\Cref{fig:timeline} shows the proposed sequencing. \Q0 is a wallet BIP with no activation. \Q1 activates through BIP-9 / Speedy-Trial-style miner signalling~\cite{bip9} with a 90\% threshold and a generous minimum activation height. The BIP-110 episode~\cite{bip110} argues against forced lock-in (\textsf{LOT=true}~\cite{bip8}) for anything perceived as contentious. \Q2 and \Q3 form a second deployment. Its rules are dormant until $H_{\mathrm{sun}}$, but registry recording starts at activation, so owners can pre-commit years in advance.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1.15cm,y=0.62cm,font=\small,lbl/.style={anchor=west,font=\scriptsize,fill=white,fill opacity=0.85,text opacity=1,inner sep=1pt}]
+\draw[-{Stealth}] (0,0)--(11.4,0) node[right]{year};
+\foreach \x/\l in {0/2026,1/2027,2/2028,3/2029,4/2030,5/2031,6/2032,7/2033,8/2034,9/2035,10/2036}{\draw (\x,0.1)--(\x,-0.1) node[below,font=\scriptsize]{\l};}
+\draw[qred,thick,dashed] (6,0)--(6,5); \node[qred,font=\scriptsize,anchor=south] at (6,5) {$H_{\mathrm{sched}}$};
+\fill[qgrey!30] (0,4.2) rectangle (11,4.8); \node[lbl] at (0.05,4.5) {Q0: QRT wallets commit dormant PQ leaves};
+\fill[qblue!35] (1.5,3.4) rectangle (2.6,4.0); \node[lbl] at (2.65,3.7) {Q1 signalling $\rightarrow$ activation (P2MR + PQ-tapscript)};
+\fill[qblue!15] (2.6,2.6) rectangle (11,3.2); \node[lbl] at (2.7,2.9) {voluntary migration at PQ cost; QRT key paths still allowed};
+\fill[qteal!35] (2.6,1.8) rectangle (3.4,2.4); \node[lbl] at (3.45,2.1) {Q2/Q3 activation: registry live, pre-commitments};
+\fill[qorange!45] (6,1.0) rectangle (11,1.6); \node[lbl] at (6.05,1.3) {after $H_{\mathrm{sun}}$: ECC only via SA-CDR; policy $\Pi$};
+\draw[qred,thick,-{Stealth}] (5.2,5.6)--(4.4,5.6) node[left,font=\scriptsize]{canary spend pulls $H_{\mathrm{sun}}$ earlier};
+\end{tikzpicture}
+\caption{Illustrative deployment timeline. Calendar positions are indicative and follow the 2030--2035 deprecation horizon of~\cite{nistir8547}.}\label{fig:timeline}
+\end{figure}

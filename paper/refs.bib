@@ -1,0 +1,630 @@
+% ===================================================================
+% QUASAR -- bibliography
+% Every entry carries a stable identifier (DOI / arXiv / ePrint / BIP /
+% URL). Verification status is recorded in VERIFICATION.md.
+% ===================================================================
+
+% ---------------- Foundations -------------------------------------
+@misc{nakamoto2008,
+  author = {Satoshi Nakamoto},
+  title  = {Bitcoin: A Peer-to-Peer Electronic Cash System},
+  year   = {2008},
+  howpublished = {\url{https://bitcoin.org/bitcoin.pdf}}
+}
+@article{shor1997,
+  author  = {Peter W. Shor},
+  title   = {Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer},
+  journal = {SIAM Journal on Computing},
+  volume  = {26}, number = {5}, pages = {1484--1509}, year = {1997},
+  doi     = {10.1137/S0097539795293172}
+}
+@inproceedings{grover1996,
+  author    = {Lov K. Grover},
+  title     = {A Fast Quantum Mechanical Algorithm for Database Search},
+  booktitle = {Proceedings of the 28th Annual ACM Symposium on Theory of Computing (STOC '96)},
+  pages     = {212--219}, year = {1996}, publisher = {ACM},
+  doi       = {10.1145/237814.237866}
+}
+@article{zalka1999,
+  author  = {Christof Zalka},
+  title   = {Grover's Quantum Searching Algorithm is Optimal},
+  journal = {Physical Review A},
+  volume  = {60}, number = {4}, pages = {2746--2751}, year = {1999},
+  doi     = {10.1103/PhysRevA.60.2746}
+}
+@inproceedings{bht1998,
+  author    = {Gilles Brassard and Peter H{\o}yer and Alain Tapp},
+  title     = {Quantum Cryptanalysis of Hash and Claw-Free Functions},
+  booktitle = {LATIN'98: Theoretical Informatics},
+  series    = {LNCS}, volume = {1380}, pages = {163--169},
+  publisher = {Springer}, year = {1998},
+  doi       = {10.1007/BFb0054319}
+}
+@inproceedings{boneh2011qrom,
+  author    = {Dan Boneh and {\"O}zg{\"u}r Dagdelen and Marc Fischlin and Anja Lehmann and Christian Schaffner and Mark Zhandry},
+  title     = {Random Oracles in a Quantum World},
+  booktitle = {Advances in Cryptology -- ASIACRYPT 2011},
+  series    = {LNCS}, volume = {7073}, pages = {41--69},
+  publisher = {Springer}, year = {2011},
+  doi       = {10.1007/978-3-642-25385-0_3}
+}
+@inproceedings{garay2015backbone,
+  author    = {Juan Garay and Aggelos Kiayias and Nikos Leonardos},
+  title     = {The Bitcoin Backbone Protocol: Analysis and Applications},
+  booktitle = {Advances in Cryptology -- EUROCRYPT 2015},
+  series    = {LNCS}, volume = {9057}, pages = {281--310},
+  publisher = {Springer}, year = {2015},
+  doi       = {10.1007/978-3-662-46803-6_10}
+}
+@inproceedings{bonneau2015sok,
+  author    = {Joseph Bonneau and Andrew Miller and Jeremy Clark and Arvind Narayanan and Joshua A. Kroll and Edward W. Felten},
+  title     = {{SoK}: Research Perspectives and Challenges for Bitcoin and Cryptocurrencies},
+  booktitle = {2015 IEEE Symposium on Security and Privacy},
+  pages     = {104--121}, year = {2015},
+  doi       = {10.1109/SP.2015.14}
+}
+@inproceedings{zamyatin2019velvet,
+  author    = {Alexei Zamyatin and Nicholas Stifter and Aljosha Judmayer and Philipp Schindler and Edgar Weippl and William J. Knottenbelt},
+  title     = {A Wild Velvet Fork Appears! {I}nclusive Blockchain Protocol Changes in Practice},
+  booktitle = {Financial Cryptography and Data Security -- FC 2018 International Workshops},
+  series    = {LNCS}, volume = {10958}, pages = {31--42}, publisher = {Springer}, year = {2019},
+  doi       = {10.1007/978-3-662-58820-8_3}
+}
+
+% ---------------- Quantum cryptanalysis of ECDLP ------------------
+@article{proos2003,
+  author  = {John Proos and Christof Zalka},
+  title   = {Shor's Discrete Logarithm Quantum Algorithm for Elliptic Curves},
+  journal = {Quantum Information and Computation},
+  volume  = {3}, number = {4}, pages = {317--344}, year = {2003},
+  eprint  = {quant-ph/0301141}, archivePrefix = {arXiv}
+}
+@misc{roetteler2017,
+  author = {Martin Roetteler and Michael Naehrig and Krysta M. Svore and Kristin Lauter},
+  title  = {Quantum Resource Estimates for Computing Elliptic Curve Discrete Logarithms},
+  year   = {2017},
+  note   = {ASIACRYPT 2017. arXiv:1706.06752},
+  howpublished = {\url{https://arxiv.org/abs/1706.06752}}
+}
+@misc{haner2020,
+  author = {Thomas H{\"a}ner and Samuel Jaques and Michael Naehrig and Martin Roetteler and Mathias Soeken},
+  title  = {Improved Quantum Circuits for Elliptic Curve Discrete Logarithms},
+  year   = {2020},
+  note   = {PQCrypto 2020. arXiv:2001.09580},
+  howpublished = {\url{https://arxiv.org/abs/2001.09580}}
+}
+@article{webber2022,
+  author  = {Mark Webber and Vincent Elfving and Sebastian Weidt and Winfried K. Hensinger},
+  title   = {The Impact of Hardware Specifications on Reaching Quantum Advantage in the Fault Tolerant Regime},
+  journal = {AVS Quantum Science},
+  volume  = {4}, number = {1}, pages = {013801},
+  year    = {2022},
+  doi     = {10.1116/5.0073075},
+  note    = {arXiv:2108.12371}
+}
+@misc{litinski2023,
+  author = {Daniel Litinski},
+  title  = {How to Compute a 256-bit Elliptic Curve Private Key with only 50 Million {Toffoli} Gates},
+  year   = {2023},
+  note   = {arXiv:2306.08585},
+  howpublished = {\url{https://arxiv.org/abs/2306.08585}}
+}
+@misc{gidney2025,
+  author = {Craig Gidney},
+  title  = {How to Factor 2048 bit {RSA} Integers with Less than a Million Noisy Qubits},
+  year   = {2025},
+  note   = {arXiv:2505.15917},
+  howpublished = {\url{https://arxiv.org/abs/2505.15917}}
+}
+@misc{babbush2026,
+  author = {Ryan Babbush and Adam Zalcman and Craig Gidney and Michael Broughton and Tanuj Khattar and Hartmut Neven and Thiago Bergamaschi and Justin Drake and Dan Boneh},
+  title  = {Securing Elliptic Curve Cryptocurrencies against Quantum Vulnerabilities: Resource Estimates and Mitigations},
+  year   = {2026},
+  note   = {PRX Quantum 7, 031001 (2026), doi:10.1103/j3xf-bw18. arXiv:2603.28846},
+  howpublished = {\url{https://arxiv.org/abs/2603.28846}}
+}
+@misc{chevignard2026,
+  author = {Cl{\'e}mence Chevignard and Pierre-Alain Fouque and Andr{\'e} Schrottenloher},
+  title  = {Reducing the Number of Qubits in Quantum Discrete Logarithms on Elliptic Curves},
+  year   = {2026},
+  note   = {EUROCRYPT 2026. IACR Cryptology ePrint Archive, Paper 2026/280},
+  howpublished = {\url{https://eprint.iacr.org/2026/280}}
+}
+@misc{cain2026,
+  author = {Madelyn Cain and Qian Xu and Robbie King and Lewis R. B. Picard and Harry Levine and Manuel Endres and John Preskill and Hsin-Yuan Huang and Dolev Bluvstein},
+  title  = {Shor's Algorithm is Possible with as Few as 10,000 Reconfigurable Atomic Qubits},
+  year   = {2026},
+  note   = {arXiv:2603.28627},
+  howpublished = {\url{https://arxiv.org/abs/2603.28627}}
+}
+@misc{schrottenloher2026,
+  author = {Andr{\'e} Schrottenloher},
+  title  = {Optimized Point Addition Circuits for Elliptic Curve Discrete Logarithms},
+  year   = {2026},
+  note   = {arXiv:2606.02235},
+  howpublished = {\url{https://arxiv.org/abs/2606.02235}}
+}
+@misc{luo2026,
+  author = {Han Luo and Ziyi Yang and Jingquan Luo and Ziruo Wang and Yuexin Su and Xiaoming Sun and Lvzhou Li and Tongyang Li},
+  title  = {Quantum Algorithm for Elliptic Curve Discrete Logarithms with Space-Efficient Point Addition},
+  year   = {2026},
+  note   = {arXiv:2607.13816},
+  howpublished = {\url{https://arxiv.org/abs/2607.13816}}
+}
+@misc{haner2026ions,
+  author = {Thomas H{\"a}ner and Felix Tripier and Jacob Young and Michael Naehrig and Andrii Maksymov and Safwan Alam and Dmitri Maslov and Matthew Parrott and Yvette de Sereville and Jordan Sullivan and Mark Webster and Nicolas Delfosse and John Gamble and Martin Roetteler},
+  title  = {Computing 256-bit Elliptic Curve Discrete Logarithms in 26 Days on a Fault-Tolerant Trapped-Ion Quantum Computer with 20,000 Qubits},
+  year   = {2026},
+  note   = {arXiv:2609.05625},
+  howpublished = {\url{https://arxiv.org/abs/2609.05625}}
+}
+@article{willow2025,
+  author  = {{Google Quantum AI and Collaborators}},
+  title   = {Quantum Error Correction below the Surface Code Threshold},
+  journal = {Nature},
+  volume  = {638}, pages = {920--926}, year = {2025},
+  doi     = {10.1038/s41586-024-08449-y}
+}
+@article{aggarwal2018,
+  author  = {Divesh Aggarwal and Gavin K. Brennen and Troy Lee and Miklos Santha and Marco Tomamichel},
+  title   = {Quantum Attacks on {Bitcoin}, and How to Protect Against Them},
+  journal = {Ledger},
+  volume  = {3},
+  year    = {2018},
+  doi     = {10.5195/ledger.2018.127},
+  note    = {arXiv:1710.10377}
+}
+@misc{parkspooner2022,
+  author = {Sunoo Park and Nicholas Spooner},
+  title  = {The Superlinearity Problem in Post-Quantum Blockchains},
+  year   = {2022},
+  note   = {IACR Cryptology ePrint Archive, Paper 2022/1423},
+  howpublished = {\url{https://eprint.iacr.org/2022/1423}}
+}
+
+% ---------------- Timelines, policy, exposure ---------------------
+@techreport{gri2025,
+  author      = {Michele Mosca and Marco Piani},
+  title       = {Quantum Threat Timeline Report 2025},
+  institution = {Global Risk Institute and evolutionQ},
+  year        = {2026},
+  url         = {https://globalriskinstitute.org/publication/quantum-threat-timeline-report-2025b/}
+}
+@techreport{nistir8547,
+  author      = {Dustin Moody and Ray Perlner and Andrew Regenscheid and Angela Robinson and David Cooper},
+  title       = {Transition to Post-Quantum Cryptography Standards},
+  institution = {National Institute of Standards and Technology},
+  type        = {NIST Interagency Report}, number = {8547},
+  year        = {2026},
+  doi         = {10.6028/NIST.IR.8547}
+}
+@misc{milton2025chaincode,
+  author = {Anthony Milton and Clara Shikhelman},
+  title  = {Bitcoin and Quantum Computing: Current Status and Future Directions},
+  year   = {2025}, month = may,
+  howpublished = {Chaincode Labs report, \url{https://chaincode.com/bitcoin-post-quantum.pdf}}
+}
+@misc{projecteleven2026,
+  author = {{Project Eleven}},
+  title  = {The Quantum Threat to Blockchains -- 2026 Report},
+  year   = {2026}, month = may,
+  howpublished = {\url{https://report.projecteleven.com/}}
+}
+@misc{coinshares2026,
+  author = {{CoinShares Research}},
+  title  = {Quantum Vulnerability in {Bitcoin}: A Manageable Risk},
+  year   = {2026}, month = feb,
+  howpublished = {\url{https://coinshares.com/insights/research-data/quantum-vulnerability-in-bitcoin-a-manageable-risk/}}
+}
+@misc{presidio2026,
+  author = {{Presidio Bitcoin}},
+  title  = {Bitcoin's Quantum Readiness: Exposure, Mitigations, and Upgrade Paths (v1)},
+  year   = {2026}, month = apr,
+  howpublished = {\url{https://presidiobtc.github.io/bitcoin-quantum/presidio-bitcoin-quantum-readiness-v1-apr-2026.pdf}}
+}
+
+% ---------------- PQ signature standards and schemes --------------
+@techreport{fips204,
+  author      = {{National Institute of Standards and Technology}},
+  title       = {Module-Lattice-Based Digital Signature Standard},
+  institution = {NIST}, type = {Federal Information Processing Standards Publication},
+  number      = {204}, year = {2024}, month = aug,
+  doi         = {10.6028/NIST.FIPS.204}
+}
+@techreport{fips205,
+  author      = {{National Institute of Standards and Technology}},
+  title       = {Stateless Hash-Based Digital Signature Standard},
+  institution = {NIST}, type = {Federal Information Processing Standards Publication},
+  number      = {205}, year = {2024}, month = aug,
+  doi         = {10.6028/NIST.FIPS.205}
+}
+@techreport{sp800208,
+  author      = {David A. Cooper and Daniel C. Apon and Quynh H. Dang and Michael S. Davidson and Morris J. Dworkin and Carl A. Miller},
+  title       = {Recommendation for Stateful Hash-Based Signature Schemes},
+  institution = {NIST}, type = {Special Publication}, number = {800-208},
+  year        = {2020}, doi = {10.6028/NIST.SP.800-208}
+}
+@techreport{sp800230,
+  author      = {Dustin Moody and Quynh Dang},
+  title       = {Additional {SLH-DSA} Parameter Sets for Limited Signature Use Cases},
+  institution = {NIST}, type = {Special Publication (Initial Public Draft)}, number = {800-230},
+  year        = {2026}, month = apr, doi = {10.6028/NIST.SP.800-230.ipd}
+}
+@techreport{nistir8610,
+  author      = {Gorjan Alagic and others},
+  title       = {Status Report on the Second Round of the Additional Digital Signature Schemes for the {NIST} Post-Quantum Cryptography Standardization Process},
+  institution = {NIST}, type = {NIST Interagency Report}, number = {8610},
+  year        = {2026}, doi = {10.6028/NIST.IR.8610}
+}
+@inproceedings{bernstein2019sphincs,
+  author    = {Daniel J. Bernstein and Andreas H{\"u}lsing and Stefan K{\"o}lbl and Ruben Niederhagen and Joost Rijneveld and Peter Schwabe},
+  title     = {The {SPHINCS}$^+$ Signature Framework},
+  booktitle = {Proceedings of the 2019 ACM SIGSAC Conference on Computer and Communications Security (CCS '19)},
+  pages     = {2129--2146}, year = {2019},
+  doi       = {10.1145/3319535.3363229}
+}
+@article{ducas2018dilithium,
+  author  = {L{\'e}o Ducas and Eike Kiltz and Tancr{\`e}de Lepoint and Vadim Lyubashevsky and Peter Schwabe and Gregor Seiler and Damien Stehl{\'e}},
+  title   = {{CRYSTALS-Dilithium}: A Lattice-Based Digital Signature Scheme},
+  journal = {IACR Transactions on Cryptographic Hardware and Embedded Systems},
+  volume  = {2018}, number = {1}, pages = {238--268}, year = {2018},
+  doi     = {10.46586/tches.v2018.i1.238-268}
+}
+@misc{falcon2020,
+  author = {Pierre-Alain Fouque and Jeffrey Hoffstein and Paul Kirchner and Vadim Lyubashevsky and Thomas Pornin and Thomas Prest and Thomas Ricosset and Gregor Seiler and William Whyte and Zhenfei Zhang},
+  title  = {Falcon: Fast-{F}ourier Lattice-Based Compact Signatures over {NTRU} -- Specification v1.2},
+  year   = {2020},
+  howpublished = {NIST PQC Round-3 submission, \url{https://falcon-sign.info/}}
+}
+@misc{kudinov2025hbs,
+  author = {Mikhail Kudinov and Jonas Nick},
+  title  = {Hash-based Signature Schemes for {Bitcoin}},
+  year   = {2025},
+  note   = {IACR Cryptology ePrint Archive, Paper 2025/2203},
+  howpublished = {\url{https://eprint.iacr.org/2025/2203}}
+}
+@misc{kudinov2022sphincsc,
+  author = {Andreas H{\"u}lsing and Mikhail Kudinov and Eyal Ronen and Eylon Yogev},
+  title  = {{SPHINCS+C}: Compressing {SPHINCS+} With (Almost) No Cost},
+  year   = {2023},
+  note   = {2023 IEEE Symposium on Security and Privacy, pp.~1435--1453, doi:10.1109/SP46215.2023.10179381. IACR ePrint 2022/778},
+  howpublished = {\url{https://eprint.iacr.org/2022/778}}
+}
+@misc{abri2025fp,
+  author = {Mehdi Abri and Jonathan Katz},
+  title  = {Shorter Hash-Based Signatures Using Forced Pruning},
+  year   = {2025},
+  note   = {CRYPTO 2026. IACR Cryptology ePrint Archive, Paper 2025/2069},
+  howpublished = {\url{https://eprint.iacr.org/2025/2069}}
+}
+@misc{fluhrer2024smaller,
+  author = {Scott Fluhrer and Quynh Dang},
+  title  = {Smaller {Sphincs+}},
+  year   = {2024},
+  note   = {IACR Cryptology ePrint Archive, Paper 2024/018},
+  howpublished = {\url{https://eprint.iacr.org/2024/018}}
+}
+@misc{zakharov2026lattice,
+  author = {Dmytro Zakharov and Mikhail Kudinov and Viktoria Balatska and Yaroslava Chopa},
+  title  = {Lattice-based Signature Schemes for {Bitcoin}},
+  year   = {2026},
+  note   = {IACR Cryptology ePrint Archive, Paper 2026/1628},
+  howpublished = {\url{https://eprint.iacr.org/2026/1628}}
+}
+@misc{mateos2026wots,
+  author = {Javier Mateos},
+  title  = {{WOTS-Tree}: Merkle-Optimized {Winternitz} Signatures for Post-Quantum {Bitcoin}},
+  year   = {2026},
+  note   = {IACR Cryptology ePrint Archive, Paper 2026/374},
+  howpublished = {\url{https://eprint.iacr.org/2026/374}}
+}
+@misc{nick2026shrincs,
+  author = {Jonas Nick},
+  title  = {{OP\_CHECKSHRINCS}: A Hash-Based Signature Opcode for Post-Quantum {Bitcoin}},
+  year   = {2026}, month = may,
+  howpublished = {Blockstream Research blog, \url{https://blog.blockstream.com/op_checkshrincs-a-hash-based-signature-opcode-for-post-quantum-bitcoin/}}
+}
+@misc{shrincs2026bip,
+  author = {{conduition and the SHRINCS Working Group}},
+  title  = {{SHRINCS}: An Efficient Hash-Based Signature Scheme for {Bitcoin} (First Draft)},
+  year   = {2026}, month = aug,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/HbVboXIFiG8}}
+}
+@misc{rfc9955,
+  author = {Nina Bindel and Britta Hale and Deirdre Connolly and Florence Driscoll},
+  title  = {Hybrid Signature Spectrums},
+  year   = {2026}, month = jul,
+  howpublished = {RFC 9955, IETF},
+  doi    = {10.17487/RFC9955}
+}
+@misc{cremers2021buff,
+  author = {Cas Cremers and Samed D{\"u}zl{\"u} and Rune Fiedler and Marc Fischlin and Christian Janson},
+  title  = {{BUFFing} Signature Schemes beyond Unforgeability and the Case of Post-Quantum Signatures},
+  year   = {2021},
+  note   = {IEEE S\&P 2021. IACR Cryptology ePrint Archive, Paper 2020/1525},
+  howpublished = {\url{https://eprint.iacr.org/2020/1525}}
+}
+@misc{pqclean,
+  author = {Matthias J. Kannwischer and Peter Schwabe and Douglas Stebila and Thom Wiggers},
+  title  = {Improving Software Quality in Cryptography Standardization Projects},
+  year   = {2022},
+  note   = {IEEE EuroS\&P Workshops 2022, pp.~19--30 (PQClean). IACR Cryptology ePrint Archive, Paper 2022/337},
+  howpublished = {\url{https://eprint.iacr.org/2022/337}}
+}
+
+% ---------------- Bitcoin Improvement Proposals -------------------
+@misc{bip8,   author = {Shaolin Fry and Luke Dashjr}, title = {{BIP 8}: Version Bits with Lock-in by Height}, year = {2017}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0008.mediawiki}}}
+@misc{bip9,   author = {Pieter Wuille and Peter Todd and Greg Maxwell and Rusty Russell}, title = {{BIP 9}: Version Bits with Timeout and Delay}, year = {2015}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0009.mediawiki}}}
+@misc{bip16,  author = {Gavin Andresen}, title = {{BIP 16}: Pay to Script Hash}, year = {2012}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0016.mediawiki}}}
+@misc{bip32,  author = {Pieter Wuille}, title = {{BIP 32}: Hierarchical Deterministic Wallets}, year = {2012}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki}}}
+@misc{bip39,  author = {Marek Palatinus and Pavol Rusnak and Aaron Voisine and Sean Bowe}, title = {{BIP 39}: Mnemonic Code for Generating Deterministic Keys}, year = {2013}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki}}}
+@misc{bip84,  author = {Pavol Rusnak}, title = {{BIP 84}: Derivation Scheme for {P2WPKH} Based Accounts}, year = {2017}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0084.mediawiki}}}
+@misc{bip86,  author = {Ava Chow}, title = {{BIP 86}: Key Derivation for Single Key {P2TR} Outputs}, year = {2021}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0086.mediawiki}}}
+@misc{bip141, author = {Eric Lombrozo and Johnson Lau and Pieter Wuille}, title = {{BIP 141}: Segregated Witness (Consensus Layer)}, year = {2015}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki}}}
+@misc{bip148, author = {Shaolin Fry}, title = {{BIP 148}: Mandatory Activation of Segwit Deployment}, year = {2017}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0148.mediawiki}}}
+@misc{bip340, author = {Pieter Wuille and Jonas Nick and Tim Ruffing}, title = {{BIP 340}: Schnorr Signatures for secp256k1}, year = {2020}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki}}}
+@misc{bip341, author = {Pieter Wuille and Jonas Nick and Anthony Towns}, title = {{BIP 341}: Taproot: {SegWit} Version 1 Spending Rules}, year = {2020}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki}}}
+@misc{bip342, author = {Pieter Wuille and Jonas Nick and Anthony Towns}, title = {{BIP 342}: Validation of {Taproot} Scripts}, year = {2020}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki}}}
+@misc{bip347, author = {Ethan Heilman and Armin Sabouri}, title = {{BIP 347}: {OP\_CAT} in {Tapscript}}, year = {2023}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0347.mediawiki}}}
+@misc{bip360, author = {Hunter Beast and Ethan Heilman and Isabel Foxen Duke}, title = {{BIP 360}: Pay-to-Merkle-Root ({P2MR}), Draft v0.12.1}, year = {2026}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki}}}
+@misc{bip361, author = {Jameson Lopp and Christian Papathanasiou and Ian Smith and Joe Ross and Steve Vaile and Pierre-Luc Dallaire-Demers}, title = {{BIP 361}: Post Quantum Migration and Legacy Signature Sunset}, year = {2026}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki}}}
+@misc{bip110, author = {Dathon Ohm}, title = {{BIP 110}: Reduced Data Temporary Softfork}, year = {2025}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0110.mediawiki}}}
+@misc{core30,  author = {{Bitcoin Core contributors}}, title = {Bitcoin Core 30.0 Release Notes}, year = {2025}, month = oct, howpublished = {\url{https://bitcoincore.org/en/releases/30.0/}}}
+
+% ---------------- Bitcoin PQ migration proposals ------------------
+@misc{ruffing2025taproot,
+  author = {Tim Ruffing},
+  title  = {The Post-Quantum Security of {Bitcoin}'s {Taproot} as a Commitment Scheme},
+  year   = {2025},
+  note   = {IACR Cryptology ePrint Archive, Paper 2025/1307},
+  howpublished = {\url{https://eprint.iacr.org/2025/1307}}
+}
+@misc{ruffing2018ml,
+  author = {Tim Ruffing},
+  title  = {Re: [bitcoin-dev] Transition to Post-Quantum},
+  year   = {2018}, month = feb,
+  howpublished = {bitcoin-dev mailing list, \url{https://gnusha.org/pi/bitcoindev/1518710367.3550.111.camel@mmci.uni-saarland.de/}}
+}
+@incollection{bonneau2014fawkes,
+  author    = {Joseph Bonneau and Andrew Miller},
+  title     = {Fawkescoin: A Cryptocurrency Without Public-Key Cryptography},
+  booktitle = {Security Protocols XXII},
+  editor    = {Bruce Christianson and James Malcolm and Vashek Maty{\'a}{\v{s}} and Petr {\v{S}}venda and Frank Stajano and Jonathan Anderson},
+  series    = {LNCS}, volume = {8809}, pages = {350--358}, publisher = {Springer}, year = {2014},
+  doi       = {10.1007/978-3-319-12400-1_35}
+}
+@misc{heilman2024collider,
+  author = {Ethan Heilman and Victor I. Kolobov and Avihu M. Levy and Andrew Poelstra},
+  title  = {{ColliderScript}: Covenants in {Bitcoin} via 160-bit Hash Collisions},
+  year   = {2024},
+  note   = {IACR Cryptology ePrint Archive, Paper 2024/1802},
+  howpublished = {\url{https://eprint.iacr.org/2024/1802}}
+}
+@misc{heilman2024lamport,
+  author = {Ethan Heilman},
+  title  = {Signing a {Bitcoin} Transaction with {Lamport} Signatures (No Changes Needed)},
+  year   = {2024}, month = apr,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/mR53go5gHIk}}
+}
+@misc{heilman2025stark,
+  author = {Ethan Heilman},
+  title  = {Post Quantum Signatures and Scaling {Bitcoin} with {STARKs}},
+  year   = {2025}, month = apr,
+  howpublished = {Delving Bitcoin, \url{https://delvingbitcoin.org/t/post-quantum-signatures-and-scaling-bitcoin-with-starks/1584}}
+}
+@misc{levy2026qsb,
+  author = {Avihu M. Levy},
+  title  = {Quantum-Safe {Bitcoin} Transactions Without Softforks},
+  year   = {2026}, month = apr,
+  howpublished = {StarkWare, \url{https://github.com/avihu28/Quantum-Safe-Bitcoin-Transactions}}
+}
+@misc{starkware2026mined,
+  author = {{StarkWare}},
+  title  = {The First Quantum-Safe {Bitcoin} Transaction Has Been Mined},
+  year   = {2026}, month = aug,
+  howpublished = {\url{https://starkware.co/blog/the-first-quantum-safe-bitcoin-transaction-has-been-mined/}}
+}
+@misc{corallo2024,
+  author = {Matt Corallo},
+  title  = {Trivial {QC} Signatures with Clean Upgrade Path},
+  year   = {2024}, month = dec,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/8O857bRSVV8}}
+}
+@misc{beast2025hourglass,
+  author = {Hunter Beast},
+  title  = {Introducing {Hourglass}},
+  year   = {2025}, month = apr,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/zmg3U117aNc}}
+}
+@misc{casey2026hourglass,
+  author = {Mike Casey},
+  title  = {{Hourglass V2} Update},
+  year   = {2026}, month = feb,
+  howpublished = {Delving Bitcoin, \url{https://delvingbitcoin.org/t/hourglass-v2-update/2246}}
+}
+@misc{cruz2025qramp,
+  author = {Agust{\'i}n Cruz},
+  title  = {Proposal for Quantum-Resistant Address Migration Protocol ({QRAMP}) {BIP}},
+  year   = {2025}, month = feb,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/8PM6iZCeDMc}}
+}
+@misc{lopp2025against,
+  author = {Jameson Lopp},
+  title  = {Against Allowing Quantum Recovery of Bitcoin},
+  year   = {2025}, month = mar,
+  howpublished = {bitcoindev mailing list, \url{https://gnusha.org/pi/bitcoindev/CADL_X_cF=UKVa7CitXReMq8nA_4RadCF==kU4YG+0GYN97P6hQ@mail.gmail.com/}}
+}
+@misc{dryja2025commit,
+  author = {Tadge Dryja},
+  title  = {Post-Quantum Commit / Reveal {Fawkescoin} Variant as a Soft Fork},
+  year   = {2025}, month = may,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/LpWOcXMcvk8}}
+}
+@misc{conduition2026dropkick,
+  author = {{conduition}},
+  title  = {{DropKick}: A Minimal Commit/Reveal Rescue Protocol},
+  year   = {2026}, month = aug,
+  howpublished = {\url{https://conduition.io/bitcoin/dropkick/}}
+}
+@misc{osuntokun2026stark,
+  author = {Olaoluwa Osuntokun},
+  title  = {Post-Quantum {BIP-86} Recovery via {zk-STARK} Proof of {BIP-32} Seed Knowledge},
+  year   = {2026}, month = apr,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/Q06piCEJhkI}; code: \url{https://github.com/Roasbeef/bip32-pq-zkp}}
+}
+@misc{wuille2026tripwire,
+  author = {Pieter Wuille},
+  title  = {Giving Teeth to Expected {EC} Disabling: {P2XX(-T)(-ML)}},
+  year   = {2026}, month = jun,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/aWYtPLVPZ3U}}
+}
+@misc{wuille2026pqwitness,
+  author = {Pieter Wuille},
+  title  = {Segwit Commitment to Post-Quantum Witness Data?},
+  year   = {2026}, month = jul,
+  howpublished = {Delving Bitcoin, \url{https://delvingbitcoin.org/t/segwit-commitment-to-post-quantum-witness-data/2702}}
+}
+@misc{buterin2024hardfork,
+  author = {Vitalik Buterin},
+  title  = {How to Hard-Fork to Save Most Users' Funds in a Quantum Emergency},
+  year   = {2024}, month = mar,
+  howpublished = {ethresear.ch, \url{https://ethresear.ch/t/how-to-hard-fork-to-save-most-users-funds-in-a-quantum-emergency/18901}}
+}
+@misc{sattath2023lifting,
+  author = {Or Sattath and Shai Wyborski},
+  title  = {Protecting Quantum Procrastinators with Signature Lifting: A Case Study in Cryptocurrencies},
+  year   = {2023},
+  note   = {IACR Cryptology ePrint Archive, Paper 2023/362},
+  howpublished = {\url{https://eprint.iacr.org/2023/362}}
+}
+@misc{optech2026aug,
+  author = {{Bitcoin Optech}},
+  title  = {Bitcoin Optech Newsletter, 7 August 2026},
+  year   = {2026},
+  howpublished = {\url{https://bitcoinops.org/en/newsletters/2026/08/07/}}
+}
+
+% ---------------- Added in v1.1 (Q5: legacy and immutable wallets) --------
+@misc{bip65,  author = {Peter Todd}, title = {{BIP 65}: {OP\_CHECKLOCKTIMEVERIFY}}, year = {2014}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki}}}
+@misc{bip112, author = {BtcDrak and Mark Friedenbach and Eric Lombrozo}, title = {{BIP 112}: {CHECKSEQUENCEVERIFY}}, year = {2015}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0112.mediawiki}}}
+@misc{bip322, author = {Karl-Johan Alm and Oliver Gugger}, title = {{BIP 322}: Generic Signed Message Format}, year = {2018}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki}}}
+@misc{wandersleb2025preemptive,
+  author = {Leo Wandersleb},
+  title  = {Pre-emptive Commit/Reveal for Quantum-Safe Migration (Poison-Pill)},
+  year   = {2025}, month = jun,
+  howpublished = {bitcoindev mailing list, \url{https://groups.google.com/g/bitcoindev/c/oa4nDmlLzN4}}
+}
+@misc{shinobi2026recovery,
+  author = {{shinobi}},
+  title  = {Post Quantum Recovery of Hashed Addresses with No Confiscatory Risk},
+  year   = {2026}, month = jul,
+  howpublished = {Delving Bitcoin, \url{https://delvingbitcoin.org/t/post-quantum-recovery-of-hashed-addresses-with-no-confiscatory-risk/2714}}
+}
+@misc{optech2026nov,
+  author = {{Bitcoin Optech}},
+  title  = {Bitcoin Optech Newsletter, 6 November 2026},
+  year   = {2026},
+  howpublished = {\url{https://bitcoinops.org/en/newsletters/2026/11/06/}}
+}
+
+% ---------------- Added in v2.0 (re-analysis) ------------------------------
+@article{bbbv1997,
+  author  = {Charles H. Bennett and Ethan Bernstein and Gilles Brassard and Umesh Vazirani},
+  title   = {Strengths and Weaknesses of Quantum Computing},
+  journal = {SIAM Journal on Computing},
+  volume  = {26}, number = {5}, pages = {1510--1523}, year = {1997},
+  doi     = {10.1137/S0097539796300933}
+}
+@article{aaronsonshi2004,
+  author  = {Scott Aaronson and Yaoyun Shi},
+  title   = {Quantum Lower Bounds for the Collision and the Element Distinctness Problems},
+  journal = {Journal of the ACM},
+  volume  = {51}, number = {4}, pages = {595--605}, year = {2004},
+  doi     = {10.1145/1008731.1008735}
+}
+@article{zhandry2015,
+  author  = {Mark Zhandry},
+  title   = {A Note on the Quantum Collision and Set Equality Problems},
+  journal = {Quantum Information and Computation},
+  volume  = {15}, number = {7--8}, pages = {557--567}, year = {2015},
+  doi     = {10.26421/QIC15.7-8-2},
+  note    = {arXiv:1312.1027}
+}
+@inproceedings{chailloux2017,
+  author    = {Andr{\'e} Chailloux and Mar{\'i}a Naya-Plasencia and Andr{\'e} Schrottenloher},
+  title     = {An Efficient Quantum Collision Search Algorithm and Implications on Symmetric Cryptography},
+  booktitle = {Advances in Cryptology -- ASIACRYPT 2017},
+  series    = {LNCS}, volume = {10625}, pages = {211--240},
+  publisher = {Springer}, year = {2017},
+  doi       = {10.1007/978-3-319-70697-9_8}
+}
+@inproceedings{hosoyamada2021,
+  author    = {Akinori Hosoyamada and Yu Sasaki},
+  title     = {Quantum Collision Attacks on Reduced {SHA-256} and {SHA-512}},
+  booktitle = {Advances in Cryptology -- CRYPTO 2021},
+  series    = {LNCS}, volume = {12825}, pages = {616--646},
+  publisher = {Springer}, year = {2021},
+  doi       = {10.1007/978-3-030-84242-0_22}
+}
+@article{laarhoven2015,
+  author  = {Thijs Laarhoven and Michele Mosca and Joop van de Pol},
+  title   = {Finding Shortest Lattice Vectors Faster Using Quantum Search},
+  journal = {Designs, Codes and Cryptography},
+  volume  = {77}, pages = {375--400}, year = {2015},
+  doi     = {10.1007/s10623-015-0067-5}
+}
+@inproceedings{hulsing2022sphincs,
+  author    = {Andreas H{\"u}lsing and Mikhail Kudinov},
+  title     = {Recovering the Tight Security Proof of {SPHINCS$^{+}$}},
+  booktitle = {Advances in Cryptology -- ASIACRYPT 2022},
+  series    = {LNCS}, volume = {13794}, pages = {3--33},
+  publisher = {Springer}, year = {2022},
+  doi       = {10.1007/978-3-031-22972-5_1}
+}
+@misc{anthropic2026galactic,
+  author = {{Anthropic}},
+  title  = {Galactic Quasi-Polynomial Quantum Algorithms for Integral and Module Lattices (and three companion papers)},
+  year   = {2026}, month = nov,
+  howpublished = {Released 30 November 2026, with a Lean~4 formalisation; \url{https://github.com/anthropics/formal-math/tree/main/lattices}}
+}
+@misc{hawk2026keyrecovery,
+  author = {Zygimantas Straznickas and Stephen A. Weis},
+  title  = {{HAWK}-n Key Recovery Reduces to {SVP} in Dimension n/2 + 1},
+  year   = {2026}, month = jul,
+  howpublished = {\url{https://anthropic.com/document/hawk_key_recovery.pdf}; announced on the NIST pqc-forum, 28 July 2026, \url{https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/2r2u6SbHun4}}
+}
+@misc{simon2026dcp,
+  author = {Daniel R. Simon},
+  title  = {A Polynomial-Time Quantum Algorithm for the Dihedral Coset Problem},
+  year   = {2026},
+  note   = {IACR Cryptology ePrint Archive, Paper 2026/1591},
+  howpublished = {\url{https://eprint.iacr.org/2026/1591}}
+}
+@misc{gupte2026nogo,
+  author = {Aparna Gupte and Seyoon Ragavan and Mark Zhandry},
+  title  = {The {ePrint:2026/1591} Quantum Algorithm Does Not Solve {DCP}},
+  year   = {2026},
+  note   = {IACR Cryptology ePrint Archive, Paper 2026/1693},
+  howpublished = {\url{https://eprint.iacr.org/2026/1693}}
+}
+@misc{chen2024lattice,
+  author = {Yilei Chen},
+  title  = {Quantum Algorithms for Lattice Problems},
+  year   = {2024},
+  note   = {IACR Cryptology ePrint Archive, Paper 2024/555; the claimed algorithm was subsequently found to contain a bug},
+  howpublished = {\url{https://eprint.iacr.org/2024/555}}
+}
+@article{sattath2020mining,
+  author  = {Or Sattath},
+  title   = {On the Insecurity of Quantum {Bitcoin} Mining},
+  journal = {International Journal of Information Security},
+  volume  = {19}, pages = {291--302}, year = {2020},
+  doi     = {10.1007/s10207-020-00493-9}
+}
+@misc{bip324, author = {Dhruv Mehta and Tim Ruffing and Jonas Schnelli and Pieter Wuille}, title = {{BIP 324}: Version 2 {P2P} Encrypted Transport Protocol}, year = {2019}, howpublished = {\url{https://github.com/bitcoin/bips/blob/master/bip-0324.mediawiki}}}
+@misc{cointelegraph2026blockstream,
+  author = {Helen Partz},
+  title  = {Blockstream Researcher Expects Quantum-Safe {Bitcoin} Proposal in 2027},
+  year   = {2026}, month = dec,
+  howpublished = {Cointelegraph, 1 December 2026, \url{https://cointelegraph.com/news/bitcoin-quantum-safe-proposal-2027-blockstream}}
+}

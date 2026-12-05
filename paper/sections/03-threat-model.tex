@@ -1,0 +1,91 @@
+\section{Threat Model and Exposure Taxonomy}\label{sec:threat}
+
+\subsection{Adversary}
+We consider a probabilistic polynomial-time adversary $\AQ$ with the following capabilities.
+\begin{enumerate}[label=(A\arabic*),leftmargin=2.2em]
+  \item \textbf{Shor oracle.} $\AQ$ has access to an oracle $\mathcal{O}_{\mathrm{dlog}}$ that, given $K\in\langle G\rangle$, returns $k$ with $kG=K$ after a \emph{latency} $\tau>0$. $\AQ$ may run up to $\mu$ such computations in parallel. The pair $(\tau,\mu)$ captures the speed and scale of a CRQC: for the estimates of~\cite{babbush2026}, $\tau\in[9,23]$ minutes, and early machines will have small $\mu$.
+  \item \textbf{Grover-bounded hashing.} $\AQ$ interacts with SHA-256 and RIPEMD-160 as quantum-accessible random oracles. Every quantum circuit it runs has depth at most $D$ oracle iterations; we follow the NIST convention $D\in[2^{40},2^{96}]$.
+  \item \textbf{Network position.} $\AQ$ observes the mempool and can broadcast replacement transactions (full RBF), but controls a hashrate fraction $\alpha<\tfrac12$. $\AQ$ may additionally bribe miners, which we model as an effective censorship probability $\gamma$ per block for a target transaction.
+  \item \textbf{Side information.} $\AQ$ knows every public key ever published on Bitcoin, on its forks (BCH, BSV) and through public channels (signed messages, Lightning gossip, leaked xpubs).
+\end{enumerate}
+$\AQ$ wins if it gets a transaction spending a victim's output to an address of its choice included in the honest-majority chain.
+
+\subsection{Long- and short-exposure attacks}\label{sec:inflight}
+\begin{definition}[Exposure]
+An output $o$ is \emph{long-exposed} at time $t$ if a public key $K$ that suffices to spend $o$ is public at $t$ (via its scriptPubKey or side information). It is \emph{short-exposed} if $K$ becomes public only when a transaction spending $o$ is broadcast.
+\end{definition}
+
+Long-exposed outputs can be stolen by any CRQC, however slow ($\tau$ in days or weeks), simply by spending them. Short-exposed outputs require an in-flight attack. $\AQ$ must recover $k$ and get a conflicting transaction mined before the honest one is buried under $\kappa$ confirmations. The next proposition quantifies this.
+
+\begin{proposition}[In-flight attack probability]\label{prop:inflight}
+Let blocks arrive as a Poisson process with rate $\lambda=1/T$, and let the honest spend be included in the $k$-th block after broadcast. This is the first point at which an RBF replacement is no longer possible without a reorganisation. If $\AQ$ recovers the key after a deterministic latency $\tau$ and its replacement wins inclusion whenever it is ready first, then
+\begin{equation}\label{eq:inflight}
+  p_{\mathrm{succ}}(\tau,k) \;=\; \Pr[\,T_k > \tau\,] \;=\; \sum_{j=0}^{k-1} e^{-\lambda\tau}\frac{(\lambda\tau)^j}{j!},
+\end{equation}
+where $T_k\sim\mathrm{Erlang}(k,\lambda)$. In particular, $p_{\mathrm{succ}}(\tau,1)=e^{-\tau/T}$.
+\end{proposition}
+\begin{proof}
+By memorylessness, the time from broadcast to the $k$-th subsequent block is a sum of $k$ independent $\mathrm{Exp}(\lambda)$ variables, which is Erlang distributed. $\AQ$ succeeds iff its replacement is available before the honest transaction is mined, i.e.\ iff $T_k>\tau$. The survival function of the Erlang distribution gives \eqref{eq:inflight}.
+\end{proof}
+
+For a primed CRQC with $\tau=9$\,min and next-block inclusion, \eqref{eq:inflight} gives $p_{\mathrm{succ}}=e^{-0.9}=0.407$. This matches the ``slightly less than 41\%'' reported in~\cite{babbush2026}. \Cref{fig:inflight} plots \eqref{eq:inflight} for $k\in\{1,2,3,6\}$. Low-fee transactions that wait several blocks are essentially certain to be stolen. Even at $\tau=60$\,min, a transaction waiting for six blocks is stolen with probability $0.45$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.86\linewidth,height=6.2cm,
+  xlabel={Key-recovery latency $\tau$ [minutes]}, ylabel={$p_{\mathrm{succ}}(\tau,k)$},
+  xmin=0,xmax=120,ymin=0,ymax=1.02, grid=both, grid style={black!8},
+  legend pos=north east, legend style={font=\small,fill=white,fill opacity=0.9,text opacity=1},
+  every axis plot/.append style={thick}]
+\addplot[qblue,domain=0:120,samples=121] {exp(-x/10)};
+\addplot[qteal,domain=0:120,samples=121] {exp(-x/10)*(1+x/10)};
+\addplot[qorange,domain=0:120,samples=121] {exp(-x/10)*(1+x/10+(x/10)^2/2)};
+\addplot[qred,domain=0:120,samples=121] {exp(-x/10)*(1+x/10+(x/10)^2/2+(x/10)^3/6+(x/10)^4/24+(x/10)^5/120)};
+\addplot[black,dashed,thin] coordinates {(9,0) (9,1)};
+\node[font=\scriptsize,anchor=west] at (axis cs:9.5,0.95) {$\tau=9$ min (primed CRQC~\cite{babbush2026})};
+\legend{$k=1$,$k=2$,$k=3$,$k=6$}
+\end{axis}
+\end{tikzpicture}
+\caption{Success probability of an in-flight attack as a function of key-recovery latency $\tau$, for an honest spend confirmed in the $k$-th block after broadcast (\cref{prop:inflight}).}\label{fig:inflight}
+\end{figure}
+
+\begin{corollary}\label{cor:hashnotenough}
+Hiding a public key behind a hash protects it only \emph{at rest}. Once $\tau\lesssim T\ln(1/\epsilon)$, spending a hash-locked output through its ECC path is unsafe with probability at least $\epsilon$. In particular, any migration that relies on users spending ECC outputs into PQ outputs becomes unsafe for the very transaction that migrates.
+\end{corollary}
+
+\subsection{Knowledge asymmetry and rescuability}\label{sec:asymmetry}
+Once $\AQ$ can compute ECC private keys, an ECC signature no longer distinguishes an output's owner from the adversary. A post-quantum rescue must therefore authenticate a different secret: one that the owner knows and $\AQ$ cannot compute even with $\mathcal{O}_{\mathrm{dlog}}$. Following the terminology used in the Bitcoin community~\cite{conduition2026dropkick,bip361}, we call such a secret a \emph{knowledge asymmetry}.
+
+\begin{definition}[Rescue secret]\label{def:rescue-secret}
+A \emph{rescue secret} for output $o$ is a string $w$ together with a deterministic, efficiently computable function $F$ such that:
+\begin{itemize}[nosep]
+  \item[(i)] $F(w)$ equals the authorisation commitment embedded in $\sigma_{\mathrm{out}}(o)$;
+  \item[(ii)] computing any $w'$ with $F(w')=F(w)$ requires inverting a hash function, or breaking the binding of a hash commitment, even given $\mathcal{O}_{\mathrm{dlog}}$.
+\end{itemize}
+An output class is \emph{rescuable} if every output in it admits a rescue secret that $\AQ$'s side information does not reveal.
+\end{definition}
+
+\Cref{tab:taxonomy} instantiates \cref{def:rescue-secret} for every output class, using the figures available in late 2026.
+
+\begin{table}[t]
+\centering\small
+\caption{Exposure taxonomy, rescue secrets and \textsc{QUASAR} paths. BTC amounts are approximate 2026 figures~\cite{projecteleven2026,babbush2026}.}\label{tab:taxonomy}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{1.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.5cm}@{}}
+\toprule
+Class & BTC (2026) & Rescue secret $w$ (function $F$) & \textsc{QUASAR} path \\
+\midrule
+P2PKH/P2WPKH, key unexposed & majority of supply & $pk$ ($F=\mathrm{HASH160}$) & \Tier{P} SA-CDR or migrate \\
+P2SH/P2WSH, script unexposed & --- & redeem/witness script ($F=\mathrm{HASH160}/\mathrm{SHA256}$) & \Tier{P} SA-CDR \\
+P2TR with script tree & part of $\approx0.2$\,M & $(P,m)$, Taproot opening ($F$ = Eq.~\eqref{eq:taptweak}) & PQ leaf (\Q0) or \Tier{P} \\
+P2TR key-only (BIP-86) & part of $\approx0.2$\,M & $P$ (internal key, $F$ = tweak) or HD ancestor & \Tier{P} / \Tier{S} \\
+Reused addresses (HD) & $\approx 5.0$\,M & hardened BIP-32 ancestor $(k_a,c_a)$ ($F$ = Eq.~\eqref{eq:ckd}) & \Tier{S} SA-CDR \\
+Reused addresses (non-HD) & included above & pre-cutoff ECC attestation (\cref{sec:q5-tiere}) & \Tier{E} if registered, else $\Pi$ \\
+P2PK (Satoshi era, non-HD) & $\approx1.72$\,M & pre-cutoff ECC attestation, if the owner is active & \Tier{E} if registered, else $\Pi$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{remark}[Undecidability of exposure]
+Whether a key is exposed is not decidable from the Bitcoin chain alone. Keys may have leaked through forks that share pre-2017 history, through signed messages or through Lightning gossip. Consensus rules therefore cannot classify outputs as ``exposed'' or ``unexposed''. \textsc{QUASAR} avoids the need to do so: each output is offered the evidence tiers its \emph{script type} permits, and priority rules resolve conflicting claims (\cref{sec:q2}).
+\end{remark}

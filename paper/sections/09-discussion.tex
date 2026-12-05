@@ -1,0 +1,42 @@
+\section{Discussion}\label{sec:discussion}
+
+\subsection{What a soft fork can and cannot decide}
+\Cref{thm:softfork} shows that the \emph{technical} part of a post-quantum migration fits entirely within soft forks. The residual decisions are of a different kind.
+
+\paragraph{Unrescuable coins ($\Pi$).} For P2PK and other non-HD outputs whose keys are exposed, no knowledge asymmetry exists (\cref{sec:asymmetry}). Every option is itself a soft fork or inaction: \textsf{OPEN} (no change), \textsf{FREEZE} and \textsf{HOURGLASS}.
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{For freezing}, proponents argue that allowing a CRQC operator to sweep $\approx1.7$\,M BTC amounts to a wealth transfer to the first quantum adversary, and that a firm deadline accelerates migration. Lopp frames this as ``burning'' rather than confiscating~\cite{lopp2025against,bip361}.
+  \item \emph{Against freezing}, opponents argue that it overrides the property rights of owners who may simply be inactive, and that it violates the norm that valid signatures spend coins. Some, including Hunter Beast as quoted in~\cite{lopp2025against}, prefer to let quantum operators release old coins over time. Hourglass was designed to dampen the market impact of exactly that release~\cite{beast2025hourglass,casey2026hourglass}.
+  \item Empirically, CoinShares estimates that only about $10{,}200$ BTC of P2PK coins sit in outputs large enough to move markets on their own~\cite{coinshares2026}. Babbush et al.\ count about 2.3\,M BTC as dormant~\cite{babbush2026}.
+\end{itemize}
+\textsc{QUASAR} does not take a side. It makes the choice explicit and orthogonal to everything else. It guarantees that P2PK coins rescuable through \Tier{S}, \Tier{E} or notarisation are never frozen, and it adds \textsf{CLAIM} as a middle option with owner override (\cref{sec:q5-dormant}). With \Q5, the contested set shrinks from $\approx6.9$\,M BTC of exposed coins to the set of \cref{prop:boundary}: exposed, non-HD keys whose owners publish nothing before the cutoff. A P2PK owner who signs one message is no longer part of the debate. No source we consulted measures the residual set, and we consider measuring it a priority for empirical work.
+
+\paragraph{The sunset date.} Choosing $H_{\mathrm{sched}}$ trades the risk of stealth theft (too late) against the risk of stranding users who have not migrated (too early). The canary only ever moves the date earlier, so it is safe to include. It does not detect a rational stealth attacker, however, which is why $H_{\mathrm{sched}}$ must exist. NIST's deprecation of ECC signatures after 2030 and disallowance after 2035~\cite{nistir8547}, together with expert estimates centring on the early 2030s~\cite{gri2025,projecteleven2026}, suggest that $H_{\mathrm{sched}}$ belongs in that window. Since full migration takes months to years (\cref{tab:migration}), \Q1 should activate several years earlier.
+
+\subsection{Comparison with BIP-361}
+BIP-361 and \textsc{QUASAR} share the same macro-structure: an opt-in PQ output, a sunset of ECC spends, and rescue for some coins~\cite{bip361}. \textsc{QUASAR} adds four things:
+\begin{enumerate}[leftmargin=1.5em,nosep]
+  \item a concrete, fully specified rescue protocol with security proofs, where BIP-361 leaves the rescue protocol open;
+  \item a canary that can only accelerate the sunset;
+  \item a cost schedule for PQ verification;
+  \item a wallet convention (\Q0) that protects Taproot users who act before any activation.
+\end{enumerate}
+The two designs are compatible: SA-CDR could serve as the ``quantum-safe rescue protocol'' that BIP-361 Phase~B requires.
+
+\subsection{Ecosystem considerations}
+\paragraph{Wallets and custodians.} The migration bottleneck will be software, not consensus. Hardware wallets must implement ML-DSA or SLH-DSA signing. Single-run measurements in our artefacts give 6--12\,ms for ML-DSA and 260--850\,ms for SLH-DSA-128s (SHA-2/SHAKE) on the reference CPU. That is slower on embedded secure elements but within reach of current microcontrollers. Watch-only setups must exchange explicit PQ public keys, because PQ schemes lack non-hardened public derivation~\cite{kudinov2025hbs}. Custodians holding large reused-address balances are the natural first users of \Tier{S} and of watchtowers.
+
+\paragraph{Layer-2 protocols.} Lightning channels reveal funding keys to the counterparty and, for announced channels, to the whole network. PQ fee-bumping reserves grow by one to two orders of magnitude when signatures are kilobytes long~\cite{shrincs2026bip}. Channels should migrate to PQ-tapscript funding outputs before the sunset, and PQ analogues of MuSig2 and adaptor signatures remain open problems.
+
+\paragraph{Activation risk.} The August 2026 chain split caused by BIP-110's 55\% mandatory-signalling deployment~\cite{bip110} shows that hooks such as unknown leaf versions and \op{OP_SUCCESSx} are themselves politically contestable. They are, after all, the same hooks that ``data-carrying'' critics seek to restrict. \textsc{QUASAR} therefore separates the uncontroversial layers (\Q0, \Q1) from the contested ones (\Q3's $\Pi$, \Q4). Each can then win consensus on its own merits.
+
+\subsection{Open problems and future work}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Standardising a compact hash-based primary.} Under the v2 hash-only profile, the post-sunset cost is $13.8\times$ with SLH-DSA-128s. It falls to $7.3\times$ with the SP~800-230 parameter set and to $1.9\times$ with a Bitcoin-tuned stateful scheme (SHRINCS-like), which makes standardising these the most valuable cryptographic work item. FN-DSA, once FIPS~206 is published, would be cheaper still ($3.5\times$) but adds a lattice assumption, so it can only ever be an optional leaf.
+  \item \textbf{Aggregation.} STARK-based aggregation of hash-based signatures per transaction or per block~\cite{heilman2025stark} could approach today's throughput. The proving cost and its centralising effect on block production need careful analysis.
+  \item \textbf{\Tier{Z} engineering.} Making seed-knowledge STARKs~\cite{osuntokun2026stark} small and cheap enough to verify in consensus would remove the revelation drawback of \Tier{S} (L4) and the leaked-upper-xpub limitation (L2).
+  \item \textbf{Incentive analysis of canaries.} A game-theoretic model of when a CRQC operator prefers a public bounty to stealth theft would help in sizing the canary.
+  \item \textbf{Embedded validation.} We plan to repeat \cref{tab:bench} on ARM platforms (Raspberry~Pi, NVIDIA Jetson) and on hardware-wallet microcontrollers, and with optimised (AVX2, SHA-NI, NEON) implementations, to tighten the cost schedule.
+  \item \textbf{Attestation tooling.} \Q5 needs a standard BIP-322 payload for $m_{\mathrm{att}}$, wallet UX for recovery codes, watchtower services that monitor $\Loc(\textsf{E},K)$ and $\Loc(\textsf{P},pk)$, and an implementation of the multisig generalisation.
+  \item \textbf{BIP drafts.} \Q0 (wallet), \Q1 (PQ-tapscript), \Q2/\Q3 (SA-CDR and sunset) and \Q5 (attestations and notarisation) are natural candidates for separate BIP drafts, with this paper's reference implementation as the source of test vectors.
+\end{enumerate}

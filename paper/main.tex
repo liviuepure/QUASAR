@@ -1,0 +1,153 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------
+% Packages
+% ------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{pifont}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,array,longtable}
+\usepackage{enumitem}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,calc,fit,backgrounds,decorations.pathreplacing,patterns}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage[hidelinks,breaklinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{url}
+\def\UrlBreaks{\do\/\do-\do.\do=\do_\do?\do&}
+
+% ------------------------------------------------------------------
+% Colours, listings, boxes
+% ------------------------------------------------------------------
+\definecolor{qblue}{HTML}{1F4E79}
+\definecolor{qteal}{HTML}{0E7C7B}
+\definecolor{qorange}{HTML}{C55A11}
+\definecolor{qred}{HTML}{A61B29}
+\definecolor{qgrey}{HTML}{595959}
+\definecolor{qlight}{HTML}{EEF3F8}
+\definecolor{codebg}{HTML}{F7F7F7}
+
+\lstdefinestyle{py}{
+  language=Python, basicstyle=\ttfamily\scriptsize, backgroundcolor=\color{codebg},
+  keywordstyle=\color{qblue}\bfseries, commentstyle=\color{qgrey}\itshape,
+  stringstyle=\color{qorange}, showstringspaces=false, breaklines=true,
+  frame=single, rulecolor=\color{black!20}, numbers=left, numberstyle=\tiny\color{qgrey},
+  xleftmargin=1.5em, framexleftmargin=1.5em, columns=fullflexible, keepspaces=true
+}
+\lstset{style=py}
+
+\newtcolorbox{keybox}[1]{colback=qlight,colframe=qblue,fonttitle=\bfseries\small,title=#1,
+  boxrule=0.6pt,arc=1.5pt,left=4pt,right=4pt,top=3pt,bottom=3pt}
+
+% ------------------------------------------------------------------
+% Theorem environments and macros
+% ------------------------------------------------------------------
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{rulebox}{Rule}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\Vold}{\mathsf{V}_{\mathrm{old}}}
+\newcommand{\Vnew}{\mathsf{V}_{\mathrm{new}}}
+\newcommand{\V}{\mathsf{V}}
+\newcommand{\Adv}{\mathcal{A}}
+\newcommand{\AQ}{\mathcal{A}_{Q}}
+\newcommand{\negl}{\mathsf{negl}}
+\newcommand{\Htag}[1]{H_{\textsf{#1}}}
+\newcommand{\Hash}{\mathsf{H}}
+\newcommand{\Loc}{\mathsf{Loc}}
+\newcommand{\Com}{\mathsf{Com}}
+\newcommand{\Eff}{\mathsf{Eff}}
+\newcommand{\Exp}{\operatorname{\mathbb{E}}}
+\newcommand{\poly}{\mathrm{poly}}
+\newcommand{\WU}{\ensuremath{\,\mathrm{WU}}}
+\newcommand{\vB}{\ensuremath{\,\mathrm{vB}}}
+\newcommand{\Q}[1]{\textsf{Q#1}}
+\newcommand{\op}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\sk}{\mathit{sk}}
+\newcommand{\pk}{\mathit{pk}}
+\newcommand{\Tier}[1]{\textsf{Tier-#1}}
+\renewcommand{\epsilon}{\varepsilon}
+\crefname{rulebox}{Rule}{Rules}
+\Crefname{rulebox}{Rule}{Rules}
+\crefname{assumption}{Assumption}{Assumptions}
+\crefname{lstlisting}{Listing}{Listings}
+\setlength{\emergencystretch}{3em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{QUASAR}: Soft-Fork-Only Post-Quantum Migration for Bitcoin}
+\fancyhead[R]{\small L.\,I.~Epure}
+\fancyfoot[C]{\small\thepage}
+\setlength{\headheight}{14pt}
+
+\hypersetup{
+  pdftitle={QUASAR: A Soft-Fork-Only Post-Quantum Migration Framework for Bitcoin},
+  pdfauthor={Liviu Ionut Epure},
+  pdfkeywords={Bitcoin, post-quantum cryptography, soft fork, Taproot, P2MR, ML-DSA, SLH-DSA, commit-delay-reveal, BIP-32}
+}
+
+\title{\textbf{QUASAR: A Soft-Fork-Only Post-Quantum Migration Framework for Bitcoin}\\[0.4em]
+\large Additive Authentication, Tiered Commit--Delay--Reveal Rescue,\\ and Canary-Bounded Sunset of Elliptic-Curve Signatures}
+\author{%
+  \textbf{Liviu Ionu\c{t} Epure}\\[0.2em]
+  Independent Researcher; Founder, QoreChain\\
+  Br\u{a}ila, Romania\\[0.2em]
+  \href{mailto:liviu@qorechain.io}{\texttt{liviu@qorechain.io}}\\
+  \href{https://www.linkedin.com/in/liviuepure/}{\texttt{https://www.linkedin.com/in/liviuepure/}}
+}
+\date{December 2026 \\ \small Preprint --- version 2.1 (\textsc{QUASAR}-Shield: universal post-trigger theft resistance)}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\input{sections/00-abstract}
+\tableofcontents
+\newpage
+\input{sections/01-introduction}
+\input{sections/02-background}
+\input{sections/03-threat-model}
+\input{sections/04-formal-model}
+\input{sections/05-related-work}
+\input{sections/06-design}
+\input{sections/06b-legacy-immutable}
+\input{sections/07-security}
+\input{sections/08-evaluation}
+\input{sections/09a-reanalysis}
+\input{sections/09b-shield}
+\input{sections/09-discussion}
+\input{sections/10-conclusion}
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

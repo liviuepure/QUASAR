@@ -1,0 +1,19 @@
+utxos,input_type,blockspace_share,blocks,days
+1.00e+08,P2WPKH-like input,1.0,7800,54
+1.00e+08,P2WPKH-like input,0.5,15600,108
+1.00e+08,P2WPKH-like input,0.25,31200,217
+1.00e+08,P2PKH-like input,1.0,15800,110
+1.00e+08,P2PKH-like input,0.5,31600,219
+1.00e+08,P2PKH-like input,0.25,63200,439
+1.00e+08,"SA-CDR rescue input (+evidence, amortised)",1.0,11800,82
+1.00e+08,"SA-CDR rescue input (+evidence, amortised)",0.5,23600,164
+1.00e+08,"SA-CDR rescue input (+evidence, amortised)",0.25,47200,328
+1.75e+08,P2WPKH-like input,1.0,13650,95
+1.75e+08,P2WPKH-like input,0.5,27300,190
+1.75e+08,P2WPKH-like input,0.25,54600,379
+1.75e+08,P2PKH-like input,1.0,27650,192
+1.75e+08,P2PKH-like input,0.5,55300,384
+1.75e+08,P2PKH-like input,0.25,110600,768
+1.75e+08,"SA-CDR rescue input (+evidence, amortised)",1.0,20650,143
+1.75e+08,"SA-CDR rescue input (+evidence, amortised)",0.5,41300,287
+1.75e+08,"SA-CDR rescue input (+evidence, amortised)",0.25,82600,574

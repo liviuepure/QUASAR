@@ -1,0 +1,93 @@
+\section{A Formal Model of Soft Forks and Additive Authentication}\label{sec:formal}
+
+\subsection{Ledgers and validity predicates}
+We abstract a node's consensus rules as a validity predicate over blocks given a state.
+
+\begin{definition}[UTXO ledger]
+A \emph{state} $\mathcal{S}$ is a finite map from outpoints to entries $(a,\sigma_{\mathrm{out}},h)$, holding an amount, a scriptPubKey and a creation height, together with auxiliary consensus state $\mathcal{R}$ (for \textsc{QUASAR}, the commitment registry of \cref{sec:q2}). A \emph{rule set} $\mathsf{R}$ induces:
+\begin{itemize}[nosep]
+  \item a transaction predicate $\V^{\mathsf R}(\mathcal S,h,\mathit{tx})\in\{0,1\}$;
+  \item a block predicate $\V^{\mathsf R}(\mathcal S,B)=\bigwedge_{i}\V^{\mathsf R}(\mathcal S_{i-1},h,\mathit{tx}_i)\wedge\Phi^{\mathsf R}_{\mathrm{blk}}(B)$, where $\mathcal S_i$ is the state after applying $\mathit{tx}_1,\dots,\mathit{tx}_i$ and $\Phi_{\mathrm{blk}}$ collects block-level limits (weight, coinbase, header);
+  \item a transition function $\delta^{\mathsf R}(\mathcal S,B)$.
+\end{itemize}
+\end{definition}
+
+For a transaction, the predicate decomposes into input-level spending predicates and transaction-level conditions:
+\begin{equation}\label{eq:vtx}
+  \V^{\mathsf R}(\mathcal S,h,\mathit{tx}) \;=\; \Phi^{\mathsf R}_{\mathrm{tx}}(\mathcal S,h,\mathit{tx}) \wedge \bigwedge_{i=1}^{|\mathit{tx}.\mathrm{in}|} \pi^{\mathsf R}_{\sigma_{\mathrm{out}}(o_i)}\big(\mathit{tx}, i, h, \mathcal{R}\big),
+\end{equation}
+where $\pi^{\mathsf R}_{\sigma}$ is the \emph{spending predicate} of scriptPubKey type $\sigma$. It evaluates the scriptSig and witness against $\sigma$ and the transaction digest.
+
+\begin{definition}[Soft and hard fork]\label{def:softfork}
+A rule set $\mathsf R'$ is a \emph{soft fork} of $\mathsf R$ if, for every reachable pair of states that agree on the $\mathsf R$-relevant components and for every block $B$,
+\begin{equation}\label{eq:softfork}
+  \V^{\mathsf R'}(\mathcal S',B) = 1 \;\Longrightarrow\; \V^{\mathsf R}(\mathcal S,B)=1,
+\end{equation}
+and the transitions agree on the UTXO component, $\delta^{\mathsf R'}(\mathcal S',B)|_{\mathrm{utxo}}=\delta^{\mathsf R}(\mathcal S,B)|_{\mathrm{utxo}}$. $\mathsf R'$ is a \emph{hard fork} if some $B$ is $\mathsf R'$-valid but $\mathsf R$-invalid.
+\end{definition}
+
+The second condition ensures that old and new nodes stay synchronised on the UTXO set even though new nodes keep extra state ($\mathcal R$). It holds whenever the extra state is derived solely from data already present in valid blocks. A soft fork thus shrinks the valid set, $\mathcal V(\mathsf R')\subseteq\mathcal V(\mathsf R)$. In the Bitcoin backbone model~\cite{garay2015backbone}, a soft fork enforced by a majority of the hashrate yields a chain that non-upgraded nodes accept. If the majority does not enforce it, the new rules offer no protection to anyone. We restate this as an assumption.
+
+\begin{assumption}[Majority enforcement]\label{ass:majority}
+After activation, the honest majority of the hashrate enforces $\mathsf R'$. Consequently, by the common-prefix and chain-quality properties of~\cite{garay2015backbone}, every transaction in the stable prefix of the longest chain satisfies $\V^{\mathsf R'}$, except with probability negligible in the confirmation depth.
+\end{assumption}
+
+\subsection{The additive-authentication principle}
+The following lemma, though elementary, governs the entire design space.
+
+\begin{lemma}[Additive authentication]\label{lem:additive}
+Let $\mathsf R'$ be a soft fork of $\mathsf R$. Then for every scriptPubKey type $\sigma$ and every transaction context,
+\begin{equation}\label{eq:additive}
+  \pi^{\mathsf R'}_{\sigma} \;\equiv\; \pi^{\mathsf R}_{\sigma}\wedge\psi_{\sigma}\quad\text{for some predicate }\psi_\sigma ,
+\end{equation}
+as far as validity of otherwise-valid transactions is concerned. In particular:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item if $\pi^{\mathsf R}_\sigma$ requires an ECC signature (legacy, v0, v1 key path, \texttt{0xC0} tapscript), every $\mathsf R'$-valid spend still contains a valid ECC signature;
+  \item if $\pi^{\mathsf R}_\sigma\equiv 1$ (unknown witness version, unknown leaf version, \op{OP_SUCCESSx}), then $\pi^{\mathsf R'}_\sigma$ may be an \emph{arbitrary} predicate.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Fix $\sigma$ and a context in which all other conjuncts of \eqref{eq:vtx} hold under both rule sets. If some witness satisfied $\pi^{\mathsf R'}_\sigma$ but not $\pi^{\mathsf R}_\sigma$, the single-transaction block containing it would be $\mathsf R'$-valid and $\mathsf R$-invalid, contradicting \eqref{eq:softfork}. Hence $\pi^{\mathsf R'}_\sigma\Rightarrow\pi^{\mathsf R}_\sigma$, which is equivalent to \eqref{eq:additive} with $\psi_\sigma:=\pi^{\mathsf R'}_\sigma$. Items (i) and (ii) follow by instantiating $\pi^{\mathsf R}_\sigma$.
+\end{proof}
+
+\begin{corollary}[Vestigial signatures]\label{cor:vestigial}
+Every soft-fork rescue of an ECC-locked output requires the rescuer to produce a valid ECC signature, which $\AQ$ can also produce. The security of the rescue therefore rests \emph{entirely} on $\psi_\sigma$, which must authenticate a rescue secret in the sense of \cref{def:rescue-secret}.
+\end{corollary}
+
+\Cref{cor:vestigial} has two practical consequences. First, rescue designs must not ``replace'' ECDSA with PQ verification on old outputs; that would be a hard fork. Second, a rule that \emph{re-enables} spending of outputs frozen by an earlier soft fork is a hard fork relative to the freezing rule set. Freezing is therefore irreversible without a hard fork, so any rescue path must be specified \emph{before} or \emph{together with} the freeze.
+
+\subsection{Where can the additive conjunct live?}
+$\psi_\sigma$ needs data, and the consensus rules restrict where that data may be placed. \Cref{tab:hooks} summarises these restrictions for each output type, from the BIPs and the reference implementation.
+
+\begin{table}[t]
+\centering\small
+\caption{Carriers for additive post-quantum data. ``\ding{55}'' means that adding data there would itself be a hard fork.}\label{tab:hooks}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+Spent output & Constraint & Viable carrier for $\psi_\sigma$ data \\
+\midrule
+Legacy (P2PK, P2PKH, P2SH) & non-empty witness on a non-witness input is invalid (BIP-141); extra scriptSig pushes are valid but \emph{not} covered by signatures (third-party malleable) & \ding{55}\ in witness; scriptSig only malleably; \textbf{tx outputs} (\texttt{OP\_RETURN}), earlier transactions (commitments) \\
+P2WPKH & witness must have exactly two items (BIP-141) & \ding{55}\ in input; tx outputs, earlier transactions \\
+P2WSH & script must leave exactly one true element (BIP-141) & \ding{55}\ in input; tx outputs, earlier transactions \\
+P2TR key path & one signature, optional annex & annex (non-standard by policy today); tx outputs \\
+P2TR script path & leaf version / \op{OP_SUCCESSx} / annex & new leaf version \texttt{0xC2}; annex \\
+P2MR (witness v2) & unknown program before BIP-360 activation & entire witness (new semantics) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{keybox}{Design consequence}
+For legacy and SegWit-v0 outputs, the only consensus-neutral carriers of rescue data are \emph{other outputs of the same transaction} and \emph{earlier transactions}. \textsc{QUASAR} therefore carries all rescue evidence in \texttt{OP\_RETURN} outputs. These are committed by the transaction identifier, are valid for old nodes, and since Bitcoin Core~30 are relayed up to 100\,kB by default~\cite{core30}. The same evidence format then serves P2TR inputs too, so no annex policy change is required.
+\end{keybox}
+
+\subsection{Composition}
+Soft forks compose: if $\mathsf R_1$ is a soft fork of $\mathsf R_0$ and $\mathsf R_2$ is a soft fork of $\mathsf R_1$, then $\mathsf R_2$ is a soft fork of $\mathsf R_0$, by transitivity of \eqref{eq:softfork}. More usefully for a layered design, rules that are each additive can be activated jointly.
+
+\begin{lemma}[Conjunctive composition]\label{lem:compose}
+If $\mathsf R_a$ and $\mathsf R_b$ are soft forks of $\mathsf R$ whose additional state is disjoint, then the rule set $\mathsf R_{a\wedge b}$, whose predicates are the conjunctions of those of $\mathsf R_a$ and $\mathsf R_b$, is a soft fork of $\mathsf R$, $\mathsf R_a$ and $\mathsf R_b$.
+\end{lemma}
+\begin{proof}
+$\V^{\mathsf R_{a\wedge b}}=\V^{\mathsf R_a}\wedge\V^{\mathsf R_b}$ implies each of $\V^{\mathsf R_a}$ and $\V^{\mathsf R_b}$, and each of these implies $\V^{\mathsf R}$. Disjointness of the extra state keeps the transitions well defined.
+\end{proof}
+
+\Cref{lem:compose} lets \textsc{QUASAR}'s layers \Q1--\Q3 be specified, reviewed and activated independently, or bundled, without re-proving compatibility.

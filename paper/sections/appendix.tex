@@ -1,0 +1,185 @@
+\section{Parameter Summary}\label{app:params}
+
+\begin{table}[h]
+\centering\small
+\caption{\textsc{QUASAR} parameters and proposed defaults.}\label{tab:params}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Symbol & Default & Meaning \\
+\midrule
+$v_{\mathrm{pq}}$ & \texttt{0xC2} & PQ-tapscript leaf version (even, in BIP-341's recommended set) \\
+$L_{\mathrm{pq}}$ & 8{,}192\,B & stack-element limit inside \texttt{0xC2} leaves \\
+\op{OP_CHECKSIGPQ}/\op{VERIFY}/\op{ADD} & \texttt{0xbb}/\texttt{0xbc}/\texttt{0xbd} & redefined \op{OP_SUCCESSx} codes (only in \texttt{0xC2}) \\
+$c_{\mathit{alg}}$ & 200 / 320 / 460 & validation weight of ML-DSA-44 / ML-DSA-65 / SLH-DSA-SHA2-128s \\
+$\mathit{ctx}$ & \texttt{"BTC/QUASAR/v1"} & FIPS 204/205 context string \\
+$\Delta_S$ & 144 blocks & \Tier{S} maturity (1 day) \\
+$\Delta_P$ & 2{,}016 blocks & \Tier{P} maturity (2 weeks) \\
+$W_{\mathrm{ovr}}$ & 1{,}872 blocks & override window $\Delta_P-\Delta_S$ \\
+$E$ & 8{,}064 blocks & commitment-record expiry ($4\Delta_P$) \\
+$H_{\mathrm{sched}}$ & $\ge H_{\Q1}+157{,}680$ & scheduled sunset ($\ge$3 years after \Q1) \\
+$G$ & 6 blocks (v2) & grace period after a canary spend (v1: 4{,}320; see scenario t20) \\
+$H_{\mathrm{epoch}}$ & before activation & v2: height from which \Q5 anchors, registrations and notary roots are indexed retroactively \\
+$\Pi$ & community choice & P2PK / bare-multisig policy: \textsf{OPEN}, \textsf{FREEZE}, \textsf{HOURGLASS}($r$) \\
+$\kappa$ & 1 (off) & optional \Q4 discount for PQ signature bytes \\
+$H_{\mathrm{cut}}$ & $\min(H_{\mathrm{sched}},h_{\mathrm{canary}})$ & \Q5 registration and notarisation cutoff (no grace) \\
+$\Delta_E$ & 1{,}008 blocks & \Tier{E} opening maturity / override window (1 week) \\
+$\Delta_0$ & 52{,}560 blocks & \textsf{CLAIM} delay for P2PK public claims (1 year) \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{\textsc{QUASAR}-Shield (v2.1, \cref{sec:shield})}} \\
+$H_T$ & $\min(H_{\mathrm{sched}},h_{\mathrm{canary}},h_{\mathrm{lock}})$ & trigger height; $G=0$; $H_{\mathrm{cut}}=H_T$ \\
+$\Delta_S$ / $\Delta_E$ & 18 / 144 blocks & Shield maturities, counted from $\max(h_{\mathrm{rec}},H_T)$; $\Delta_S=53$ for $2^{-64}$ at $\alpha=0.3$ \\
+$E$ & 2{,}016 blocks & record expiry under Strict (revealed records never expire, \cref{rule:burn}) \\
+\Tier{P}, \textsf{Tier-0} & disabled & Strict (\cref{rule:nonleak}) \\
+$\Delta_H$ / $E$ & 4{,}032 / 16{,}128 blocks & Shield-Hidden \Tier{P} maturity and record expiry \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Reference Implementation Excerpts}\label{app:code}
+
+The listings below are verbatim excerpts of \texttt{quasar\_ref.py}. \Cref{lst:binds} implements \cref{rule:binding,rule:hardened}, \cref{lst:sacdr} implements \cref{alg:rescue}, and \cref{lst:pqop} implements the \Q1 opcodes.
+
+\begin{lstlisting}[caption={Evidence binding with the hardened-boundary rule (Rules~\ref{rule:binding}--\ref{rule:hardened}).},label={lst:binds}]
+def _binds(self, ev: Evidence, vin_idx: int, ent: UtxoEntry) -> bool:
+    """Does evidence sigma open the commitment hidden in this output?"""
+    kind, data = ent.out.spk.kind, ent.out.spk.data
+    if ev.tier == TIER_P:
+        if kind in ("P2PKH", "P2WPKH"):
+            return hash160(ev.sigma) == data
+        if kind == "P2TR":                      # sigma = P_x || merkle_root
+            q, _ = taproot_tweak_pub(ev.sigma[:32], ev.sigma[32:64])
+            return q == data
+        return False
+    if ev.tier == TIER_S:                       # sigma = k_anc || c_anc
+        if vin_idx not in ev.paths:
+            return False
+        # Hardened-boundary rule: the relative path must cross at least one
+        # hardened step, so the revealed node is a hash commitment that no
+        # (possibly leaked) descendant xpub + Shor can open.
+        if not any(i >= HARD for i in ev.paths[vin_idx]):
+            return False
+        k, _ = derive(int.from_bytes(ev.sigma[:32], "big"), ev.sigma[32:64], ev.paths[vin_idx])
+        sk = PrivateKey.from_int(k)
+        if kind == "P2PK":
+            return sk.public_key.format(True) == data
+        if kind in ("P2PKH", "P2WPKH"):
+            return hash160(sk.public_key.format(True)) == data
+        if kind == "P2TR":                      # BIP-86 key-path-only output
+            q, _ = taproot_tweak_pub(xonly(sk), b"")
+            return q == data
+    return False
+\end{lstlisting}
+
+\begin{lstlisting}[caption={SA-CDR admissibility check (\cref{alg:rescue}), v2.1, with \cref{rule:trigmat,rule:nonleak,rule:burn} and the Shield-Hidden conditions (H1)--(H3).},label={lst:sacdr}]
+def _check_sacdr(self, tx: Tx, idx: int, ent: UtxoEntry):
+    if self.height < self.p.q2_height:
+        raise ValidationError("SA-CDR not active")
+    evs = [e for e in self._evidence_outputs(tx) if self._binds(e, idx, ent)]
+    if not evs:
+        raise ValidationError("ECC spend after sunset without SA-CDR evidence")
+    ev = evs[0]
+    if len(ev.plan_path) > MAX_MERKLE_DEPTH:
+        raise ValidationError("plan path too long")
+    loc = locator(ev.tier, ev.sigma)
+    if loc in self.revealed_loc:
+        # v2.1 reveal-burn rule: once sigma is public, only records that PRECEDE its
+        # first reveal count, and they no longer expire (the binding is permanent);
+        # a record posted after the reveal -- by anyone -- is void.
+        h_rev = self.revealed_loc[loc]
+        recs = sorted((r for r in self.registry.get(loc, []) if r.height < h_rev),
+                      key=lambda r: r.height)
+    else:
+        recs = sorted(self.records(loc), key=lambda r: r.height)
+    if not recs:
+        raise ValidationError("no live commitment for locator")
+    first = recs[0]                                       # earliest-wins
+    leaf = tagged_hash("QUASAR/PlanLeaf", tx.effect())
+    root = compute_root(leaf, ev.plan_path)
+    if first.com != commit_hash(ev.tier, ev.sigma, root):
+        raise ValidationError("reveal does not match earliest commitment")
+    delta = {TIER_S: self.p.delta_s, TIER_SEED: self.p.delta_s,
+             TIER_P: self.p.delta_h if self.p.tierp_hidden else self.p.delta_p,
+             TIER_0: self.p.delta_claim}[ev.tier]
+    # Shield fix: maturity counts from max(record height, trigger height), so
+    # records squatted long before the trigger give no head start.
+    if self.height - max(first.height, self.sunset) < delta:
+        raise ValidationError("commitment not mature")
+    if self.p.shield_strict and ev.tier in (TIER_P, TIER_0) and not (
+            ev.tier == TIER_P and self.p.tierp_hidden):
+        raise ValidationError("Shield-Strict: leakable evidence (Tier-P/Tier-0) disabled")
+    if self.p.tierp_hidden and ev.tier == TIER_P:
+        e = self.first_exposure(ev.sigma)
+        if e is not None and e <= first.height:
+            raise ValidationError("Shield-Hidden: commitment does not predate key exposure")
+        t0 = max(first.height, self.sunset)
+        if any(r.com != first.com and r.height < t0 + delta for r in recs[1:]):
+            raise ValidationError("Shield-Hidden: contested before maturity -> frozen")
+    # Shield fix: an opened pre-quantum (Tier-E) attestation for the same key
+    # dominates weaker Tier-P / Tier-0 claims on outputs bound to that key.
+    if ev.tier in (TIER_P, TIER_0):
+        key = ent.out.spk.data if ent.out.spk.kind in ("P2PK", "P2TR") else ev.sigma
+        if self.openings.get(locator(TIER_E, key)):
+            raise ValidationError("superseded by an opened pre-quantum attestation")
+\end{lstlisting}
+
+\begin{lstlisting}[caption={PQ signature opcodes inside a \texttt{0xC2} leaf (excerpt of the interpreter).},label={lst:pqop}]
+if op in (OP_CHECKSIGPQ, OP_CHECKSIGPQVERIFY, OP_CHECKSIGPQADD):
+    pk = st.pop()
+    if op == OP_CHECKSIGPQADD:
+        n, sig = _cast_num(st.pop()), st.pop()
+    else:
+        sig = st.pop()
+    if not pk:
+        raise ScriptError("empty PQ public key")
+    alg = PQ_ALGS.get(pk[0])
+    ok = False
+    if alg is None:
+        ok = bool(sig)            # unknown alg id: upgrade hook (success)
+    elif sig:
+        budget -= alg.cost
+        if budget < 0:
+            raise ScriptError("validation weight budget exceeded")
+        msg = tx.sighash(idx, leafhash + bytes([alg.alg_id]))
+        try:
+            alg.module.verify(pk[1:], msg, sig, context=PQ_CONTEXT)
+            ok = True
+        except Exception:
+            raise ScriptError(f"non-empty invalid {alg.name} signature")
+\end{lstlisting}
+
+\begin{lstlisting}[caption={\Tier{E} spend check (\Q5, rules E3--E5).},label={lst:tiere}]
+def _check_tier_e(self, tx: Tx, ev: "EvidenceE"):
+    loc = locator(TIER_E, ev.pk)
+    ops = self.openings.get(loc, [])
+    if not ops:
+        raise ValidationError("Tier-E: no opened pre-cutoff attestation")
+    win = min(ops, key=lambda o: (o.h_reg, o.h_open))    # earliest registration wins
+    if self.height - win.h_open < self.p.delta_e:
+        raise ValidationError("Tier-E: winning opening not mature")
+    if ev.mode != win.att.mode:
+        raise ValidationError("Tier-E: mode mismatch")
+    if ev.mode == MODE_PQ:
+        alg = PQ_ALGS.get(ev.pq_pk[0])
+        if alg is None or pq_key_commit(ev.pq_pk) != win.att.rho:
+            raise ValidationError("Tier-E: PQ key not the attested one")
+        try:
+            alg.module.verify(ev.pq_pk[1:], tier_e_msg(tx), ev.secret, context=PQ_CONTEXT)
+        except Exception:
+            raise ValidationError("Tier-E: invalid PQ signature")
+    else:
+        if recovery_commit(ev.secret) != win.att.rho:
+            raise ValidationError("Tier-E: wrong recovery code")
+        leaf = tagged_hash("QUASAR/PlanLeaf", tx.effect())
+        root = compute_root(leaf, ev.plan_path)
+        if tagged_hash("QUASAR/CommitR", ev.secret + root) != win.c_plan:
+            raise ValidationError("Tier-E: plan does not match the winning opening")
+\end{lstlisting}
+
+\begin{lstlisting}[caption={In-flight attack probability (\cref{prop:inflight}) as implemented in \texttt{analysis.py}.},label={lst:inflight}]
+def p_inflight(tau_s, k=1, lam=1 / T_BLOCK):
+    """P[T_k > tau] = sum_{j<k} e^{-lam tau} (lam tau)^j / j!"""
+    x = lam * tau_s
+    return sum(math.exp(-x) * x ** j / math.factorial(j) for j in range(k))
+\end{lstlisting}
+
+\paragraph{Simplifications of the model.} The reference model abstracts the serialisation of transactions (a canonical ``skeleton'' replaces BIP-341's \textit{SigMsg}), omits fees, sequence numbers and timelocks, and treats each block as a sequence of individually validated transactions. These simplifications do not affect the rules under test, which depend only on what each signature, commitment and evidence blob binds. A production implementation would integrate the rules into Bitcoin Core's \texttt{VerifyScript}/\texttt{ConnectBlock} paths, with the registry stored alongside the UTXO database.

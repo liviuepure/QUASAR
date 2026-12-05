@@ -1,0 +1,106 @@
+profile,owners,crqc_before_trigger,class,description,outcome
+balanced,fast,0,C1,"P2PK (uncompressed), non-HD, registered pre-trigger",owner
+balanced,fast,0,C2,"P2PK, non-HD, dormant owner",frozen
+balanced,fast,0,C3,"P2PKH never spent (key hidden), non-HD, unregistered",owner
+balanced,fast,0,C3b,"P2PKH never spent (key hidden), non-HD, registered",owner
+balanced,fast,0,C4,"P2PKH reused (exposed), non-HD, registered",owner
+balanced,fast,0,C5,"P2PKH reused (exposed), non-HD, dormant",stolen
+balanced,fast,0,C6,"P2WPKH reused, BIP-84 HD, account xpub leaked",owner
+balanced,fast,0,C14,"P2WPKH UNUSED, BIP-84 HD, account xpub leaked",owner
+balanced,fast,0,C7,"P2TR BIP-86 key path (output key exposed), HD",owner
+balanced,fast,0,C8,"Electrum standard m/0/i, reused, master xpub leaked",owner
+balanced,fast,0,C9,"pre-signed time-locked will, notarised pre-trigger",owner
+balanced,fast,0,C10,"new coins: P2MR, SLH-DSA primary + backup leaf",owner
+balanced,fast,0,C12,"P2PKH key hidden on-chain, LEAKED off-chain (signed msg), dormant",stolen
+balanced,fast,0,C13,"P2PKH key hidden on-chain, LEAKED off-chain, owner uses Tier-P",stolen
+balanced,fast,0,C11,new ECC (P2WPKH) output created after the trigger,refused
+balanced,slow,0,C1,"P2PK (uncompressed), non-HD, registered pre-trigger",owner
+balanced,slow,0,C2,"P2PK, non-HD, dormant owner",frozen
+balanced,slow,0,C3,"P2PKH never spent (key hidden), non-HD, unregistered",owner
+balanced,slow,0,C3b,"P2PKH never spent (key hidden), non-HD, registered",owner
+balanced,slow,0,C4,"P2PKH reused (exposed), non-HD, registered",stolen
+balanced,slow,0,C5,"P2PKH reused (exposed), non-HD, dormant",stolen
+balanced,slow,0,C6,"P2WPKH reused, BIP-84 HD, account xpub leaked",stolen
+balanced,slow,0,C14,"P2WPKH UNUSED, BIP-84 HD, account xpub leaked",stolen
+balanced,slow,0,C7,"P2TR BIP-86 key path (output key exposed), HD",owner
+balanced,slow,0,C8,"Electrum standard m/0/i, reused, master xpub leaked",stolen
+balanced,slow,0,C9,"pre-signed time-locked will, notarised pre-trigger",owner
+balanced,slow,0,C10,"new coins: P2MR, SLH-DSA primary + backup leaf",owner
+balanced,slow,0,C12,"P2PKH key hidden on-chain, LEAKED off-chain (signed msg), dormant",stolen
+balanced,slow,0,C13,"P2PKH key hidden on-chain, LEAKED off-chain, owner uses Tier-P",stolen
+balanced,slow,0,C11,new ECC (P2WPKH) output created after the trigger,refused
+strict,fast,0,C1,"P2PK (uncompressed), non-HD, registered pre-trigger",owner
+strict,fast,0,C2,"P2PK, non-HD, dormant owner",frozen
+strict,fast,0,C3,"P2PKH never spent (key hidden), non-HD, unregistered",frozen
+strict,fast,0,C3b,"P2PKH never spent (key hidden), non-HD, registered",owner
+strict,fast,0,C4,"P2PKH reused (exposed), non-HD, registered",owner
+strict,fast,0,C5,"P2PKH reused (exposed), non-HD, dormant",frozen
+strict,fast,0,C6,"P2WPKH reused, BIP-84 HD, account xpub leaked",owner
+strict,fast,0,C14,"P2WPKH UNUSED, BIP-84 HD, account xpub leaked",owner
+strict,fast,0,C7,"P2TR BIP-86 key path (output key exposed), HD",owner
+strict,fast,0,C8,"Electrum standard m/0/i, reused, master xpub leaked",owner
+strict,fast,0,C9,"pre-signed time-locked will, notarised pre-trigger",owner
+strict,fast,0,C10,"new coins: P2MR, SLH-DSA primary + backup leaf",owner
+strict,fast,0,C12,"P2PKH key hidden on-chain, LEAKED off-chain (signed msg), dormant",frozen
+strict,fast,0,C13,"P2PKH key hidden on-chain, LEAKED off-chain, owner uses Tier-P",frozen
+strict,fast,0,C11,new ECC (P2WPKH) output created after the trigger,refused
+strict,slow,0,C1,"P2PK (uncompressed), non-HD, registered pre-trigger",owner
+strict,slow,0,C2,"P2PK, non-HD, dormant owner",frozen
+strict,slow,0,C3,"P2PKH never spent (key hidden), non-HD, unregistered",frozen
+strict,slow,0,C3b,"P2PKH never spent (key hidden), non-HD, registered",owner
+strict,slow,0,C4,"P2PKH reused (exposed), non-HD, registered",owner
+strict,slow,0,C5,"P2PKH reused (exposed), non-HD, dormant",frozen
+strict,slow,0,C6,"P2WPKH reused, BIP-84 HD, account xpub leaked",owner
+strict,slow,0,C14,"P2WPKH UNUSED, BIP-84 HD, account xpub leaked",owner
+strict,slow,0,C7,"P2TR BIP-86 key path (output key exposed), HD",owner
+strict,slow,0,C8,"Electrum standard m/0/i, reused, master xpub leaked",owner
+strict,slow,0,C9,"pre-signed time-locked will, notarised pre-trigger",owner
+strict,slow,0,C10,"new coins: P2MR, SLH-DSA primary + backup leaf",owner
+strict,slow,0,C12,"P2PKH key hidden on-chain, LEAKED off-chain (signed msg), dormant",frozen
+strict,slow,0,C13,"P2PKH key hidden on-chain, LEAKED off-chain, owner uses Tier-P",frozen
+strict,slow,0,C11,new ECC (P2WPKH) output created after the trigger,refused
+hidden,fast,0,C1,"P2PK (uncompressed), non-HD, registered pre-trigger",owner
+hidden,fast,0,C2,"P2PK, non-HD, dormant owner",frozen
+hidden,fast,0,C3,"P2PKH never spent (key hidden), non-HD, unregistered",owner
+hidden,fast,0,C3b,"P2PKH never spent (key hidden), non-HD, registered",owner
+hidden,fast,0,C4,"P2PKH reused (exposed), non-HD, registered",owner
+hidden,fast,0,C5,"P2PKH reused (exposed), non-HD, dormant",frozen
+hidden,fast,0,C6,"P2WPKH reused, BIP-84 HD, account xpub leaked",owner
+hidden,fast,0,C14,"P2WPKH UNUSED, BIP-84 HD, account xpub leaked",owner
+hidden,fast,0,C7,"P2TR BIP-86 key path (output key exposed), HD",owner
+hidden,fast,0,C8,"Electrum standard m/0/i, reused, master xpub leaked",owner
+hidden,fast,0,C9,"pre-signed time-locked will, notarised pre-trigger",owner
+hidden,fast,0,C10,"new coins: P2MR, SLH-DSA primary + backup leaf",owner
+hidden,fast,0,C12,"P2PKH key hidden on-chain, LEAKED off-chain (signed msg), dormant",stolen
+hidden,fast,0,C13,"P2PKH key hidden on-chain, LEAKED off-chain, owner uses Tier-P",frozen
+hidden,fast,0,C11,new ECC (P2WPKH) output created after the trigger,refused
+hidden,slow,0,C1,"P2PK (uncompressed), non-HD, registered pre-trigger",owner
+hidden,slow,0,C2,"P2PK, non-HD, dormant owner",frozen
+hidden,slow,0,C3,"P2PKH never spent (key hidden), non-HD, unregistered",owner
+hidden,slow,0,C3b,"P2PKH never spent (key hidden), non-HD, registered",owner
+hidden,slow,0,C4,"P2PKH reused (exposed), non-HD, registered",owner
+hidden,slow,0,C5,"P2PKH reused (exposed), non-HD, dormant",frozen
+hidden,slow,0,C6,"P2WPKH reused, BIP-84 HD, account xpub leaked",owner
+hidden,slow,0,C14,"P2WPKH UNUSED, BIP-84 HD, account xpub leaked",stolen
+hidden,slow,0,C7,"P2TR BIP-86 key path (output key exposed), HD",owner
+hidden,slow,0,C8,"Electrum standard m/0/i, reused, master xpub leaked",owner
+hidden,slow,0,C9,"pre-signed time-locked will, notarised pre-trigger",owner
+hidden,slow,0,C10,"new coins: P2MR, SLH-DSA primary + backup leaf",owner
+hidden,slow,0,C12,"P2PKH key hidden on-chain, LEAKED off-chain (signed msg), dormant",stolen
+hidden,slow,0,C13,"P2PKH key hidden on-chain, LEAKED off-chain, owner uses Tier-P",stolen
+hidden,slow,0,C11,new ECC (P2WPKH) output created after the trigger,refused
+strict,slow,1,C1,"P2PK (uncompressed), non-HD, registered pre-trigger",stolen
+strict,slow,1,C2,"P2PK, non-HD, dormant owner",stolen
+strict,slow,1,C3,"P2PKH never spent (key hidden), non-HD, unregistered",frozen
+strict,slow,1,C3b,"P2PKH never spent (key hidden), non-HD, registered",owner
+strict,slow,1,C4,"P2PKH reused (exposed), non-HD, registered",stolen
+strict,slow,1,C5,"P2PKH reused (exposed), non-HD, dormant",stolen
+strict,slow,1,C6,"P2WPKH reused, BIP-84 HD, account xpub leaked",stolen
+strict,slow,1,C14,"P2WPKH UNUSED, BIP-84 HD, account xpub leaked",stolen
+strict,slow,1,C7,"P2TR BIP-86 key path (output key exposed), HD",stolen
+strict,slow,1,C8,"Electrum standard m/0/i, reused, master xpub leaked",stolen
+strict,slow,1,C9,"pre-signed time-locked will, notarised pre-trigger",owner
+strict,slow,1,C10,"new coins: P2MR, SLH-DSA primary + backup leaf",owner
+strict,slow,1,C12,"P2PKH key hidden on-chain, LEAKED off-chain (signed msg), dormant",stolen
+strict,slow,1,C13,"P2PKH key hidden on-chain, LEAKED off-chain, owner uses Tier-P",stolen
+strict,slow,1,C11,new ECC (P2WPKH) output created after the trigger,refused

@@ -1,0 +1,174 @@
+\section{Re-analysis: Practicability and the Limits of Quantum Protection}\label{sec:reanalysis}
+
+This section re-examines the whole framework from first principles. It asks two questions: whether \textsc{QUASAR} can actually be deployed, and whether any design can deliver ``100\% quantum protection'', meaning protection against Shor's algorithm \emph{and} against every other algorithm a quantum computer might run. The analysis draws on new cryptanalytic results from the second half of 2026 and on an independent adversarial review of v1.1 (\cref{sec:redteam}). It led to the design changes collected in \cref{tab:v2changes}.
+
+\subsection{What ``100\% quantum protection'' would have to mean}
+\begin{definition}[Complete quantum protection]\label{def:complete}
+A migration provides \emph{complete quantum protection} if, for \emph{every} unspent output $o$ and \emph{every} quantum adversary $\Adv$, with no bound on the algorithm, $\Pr[\Adv\text{ redirects }o]=0$ at every point in time. In particular this must hold before, during and after activation.
+\end{definition}
+
+\begin{theorem}[No migration provides complete quantum protection]\label{thm:no100}
+No soft fork, and no hard fork, can satisfy \cref{def:complete}. Three independent obstructions apply.
+\begin{enumerate}[label=(O\arabic*),nosep]
+  \item \textbf{Computational.} Every signature, commitment and hash-based construction used in practice is secure only \emph{relative to an assumption}. Unconditional security would require proving lower bounds on the complexity of explicit functions, such as SHA-256 or Module-LWE, against \emph{all} quantum algorithms. No such bound is known, and proving one would resolve open separations in complexity theory. Only \emph{query} lower bounds are proven, and they hold only for idealised oracles~\cite{bbbv1997,zalka1999,aaronsonshi2004,zhandry2015}.
+  \item \textbf{Information-theoretic.} By \cref{prop:boundary}, an exposed non-HD key whose owner publishes nothing before $t_Q$ cannot be distinguished from the adversary. In 2026 these are roughly 1.7--2.3\,M BTC of dormant exposed coins, or $8.5$--$11.5\%$ of a supply of about $20.1$\,M BTC~\cite{babbush2026,projecteleven2026}.
+  \item \textbf{Temporal.} Consensus rules protect only from their activation onwards. If $t_Q$ precedes $H_{\mathrm{sun}}$, every exposed coin that has not migrated by then can be taken with a valid ECC signature under the old rules.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(O1) For any scheme whose security reduces to an assumption $\mathcal{P}$, an algorithm that breaks $\mathcal{P}$ breaks the scheme. Excluding such algorithms for an explicit $\mathcal P$ is an unproven complexity lower bound. (O2) is \cref{prop:boundary}. (O3) Before activation the valid set is that of $\mathsf R$, under which a valid ECC signature suffices. $\AQ$ produces one using $\mathcal{O}_{\mathrm{dlog}}$.
+\end{proof}
+
+``100\% protection'' is therefore not an engineering target but a category error. The meaningful question is how close one can get, and under which assumptions. \Cref{thm:bestpossible} gives our answer.
+
+\subsection{The quantum attack surface, primitive by primitive}
+\Cref{tab:qsurface} lists every cryptographic primitive that Bitcoin and \textsc{QUASAR} rely on, the best known quantum attacks on it, and what remains of \textsc{QUASAR}'s dependence on it after the v2 corrections.
+
+\begin{table}[!htbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Quantum attack surface. ``Dependence after v2'' states whether the security of a \emph{migrated} coin still rests on the primitive.}\label{tab:qsurface}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{3.1cm}@{}}
+\toprule
+Primitive & Best known quantum attacks & Status & Dependence after v2 \\
+\midrule
+secp256k1 ECDSA / Schnorr & Shor and ECDLP-specific variants: $\le1{,}200$ logical qubits, $<5\times10^5$ physical, minutes per key~\cite{babbush2026,chevignard2026,luo2026} & \textbf{broken} by a CRQC & none for migrated coins; \emph{vestigial} only (\cref{cor:vestigial}); \Tier{E} and notarisation are time-bounded \\
+SHA-256 (tagged hashes, P2MR/Taproot trees, $\Loc$, $\Com$, wtxid) & Grover preimage $\Theta(2^{128})$, provably optimal for oracles~\cite{bbbv1997,zalka1999}; collisions: BHT $2^{85}$ with $2^{85}$ qRAM~\cite{bht1998}, about $2^{102}$ without~\cite{chailloux2017}; dedicated quantum collisions reach 38 of 64 steps~\cite{hosoyamada2021} & secure & \textbf{sole long-term assumption} (\cref{thm:bestpossible}) \\
+HASH160 (P2PKH, P2WPKH, P2SH) & Grover preimage $2^{80}$ queries; depth-limited costs in \cref{tab:grover} & reduced margin & transitional only (\Tier{P} rescue); long-term holdings go to 256-bit P2MR \\
+HMAC-SHA512 (BIP-32 chains) & generic only: Grover on 256-bit chain codes & secure & \Tier{S} rescue; hardened boundary (\cref{lem:hardened}) \\
+Taproot commitment & binding: $\ge2^{81}$ SHA-256 evaluations to \emph{create} an output with an unexpected opening~\cite{ruffing2025taproot}; for honest outputs, preimage-type & secure (binding margin 81 bits) & Q0/\Tier{P}-P2TR only \\
+ML-DSA / FN-DSA (structured lattices) & quantum-accelerated sieving~\cite{laarhoven2015}; 2026 ``galactic'' quasi-polynomial quantum algorithm for some Module-LWE/SIS instances, impractical at standard parameters~\cite{anthropic2026galactic}; claimed polynomial algorithm for LWE disputed by a no-go result~\cite{simon2026dcp,gupte2026nogo}; earlier claim found flawed~\cite{chen2024lattice}; structurally related HAWK broken in 2026~\cite{hawk2026keyrecovery} & secure at standard parameters; \textbf{long-term confidence lowered} & \textbf{optional} in v2; never the only leaf \\
+SLH-DSA / SHRINCS / Kudinov--Nick (hash-based) & generic hash attacks only (security reduces to SHA-256) & secure & \textbf{primary} in v2 \\
+SHA-256d proof-of-work & Grover-accelerated mining; not competitive with ASICs for the foreseeable future~\cite{aggarwal2018}; forking risks of quantum mining~\cite{sattath2020mining} & not a theft vector & outside \textsc{QUASAR}'s scope \\
+BIP-324 P2P encryption (ECDH) & Shor & confidentiality lost & privacy only (transaction origin); no funds at risk~\cite{bip324} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two lessons follow from \cref{tab:qsurface}.
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Shor is fully neutralised for migrated coins.} After the sunset, no spending path of a migrated coin depends on ECDLP. Shor's algorithm then has nothing left to attack, apart from the time-bounded \Tier{E} and notarisation mechanisms, whose security is fixed at registration time.
+  \item \textbf{The choice of PQ primary decides whether ``any other quantum algorithm'' is covered.} Structured-lattice schemes add an assumption beyond SHA-256. In 2026 that assumption weakened asymptotically, though not concretely: on 30 November 2026 a quasi-polynomial quantum algorithm for certain module-lattice problems was published together with a Lean~4 formalisation. Its authors and an independent review group judged it impractical at standardised parameters, but it lowered long-term confidence in structured lattices~\cite{anthropic2026galactic}. A Bitcoin output may need to remain secure for decades, so \textsc{QUASAR} v2 makes hash-based schemes the primary and mandatory leaf, and lattice schemes optional (\cref{tab:v2changes}).
+\end{itemize}
+
+\subsection{The strongest achievable guarantee}
+\begin{definition}[Hash-only profile]
+A coin is held in the \emph{hash-only profile} if it is locked in a P2MR output (\Q1) whose every leaf is a PQ-tapscript leaf with a hash-based scheme (SLH-DSA, or a standardised SHRINCS/SLH-DSA-limited parameter set). Its owner's keys must have been generated from at least 256 bits of entropy.
+\end{definition}
+
+\begin{theorem}[Best achievable protection]\label{thm:bestpossible}
+Model SHA-256 as a quantum-accessible random oracle and assume \cref{ass:majority}. For a coin in the hash-only profile, every quantum adversary making $q$ queries redirects it with probability at most
+\begin{equation}\label{eq:bestpossible}
+  \sum_{\ell}\epsilon^{\mathrm{suf}}_{\mathrm{SLH},\ell}(q) \;+\; O\!\Big(\frac{q^3}{2^{256}}\Big) \;\le\; O\!\Big(\frac{q^2}{2^{n_{\mathrm{SLH}}}}\Big) + O\!\Big(\frac{q^3}{2^{256}}\Big),
+\end{equation}
+where $n_{\mathrm{SLH}}$ is the hash output length of the SLH-DSA parameter set ($2^{n_{\mathrm{SLH}}}\ge2^{128}$ for Category~1). By the optimality of Grover search~\cite{bbbv1997,zalka1999} and the quantum collision lower bound~\cite{aaronsonshi2004,zhandry2015}, the bound is tight up to constants for \emph{every} quantum algorithm, not only for Shor or Grover, as long as SHA-256 behaves like a random oracle.
+\end{theorem}
+\begin{proof}[Proof sketch]
+By \cref{thm:pqtap}, a spend requires a forgery of a hash-based signature or a break of the Merkle commitment. SLH-DSA's EUF-CMA security in the QROM reduces to generic properties of the tweakable hash function, namely PRF security, multi-target second preimage resistance and interleaved target-subset resilience~\cite{bernstein2019sphincs,hulsing2022sphincs}. Each of these is bounded by $O(q^2/2^{n})$ against oracle algorithms. The commitment terms are bounded by $O(q^3/2^{256})$. Query lower bounds hold for all quantum algorithms with oracle access, which gives tightness.
+\end{proof}
+
+\Cref{thm:bestpossible} is the closest one can come to ``100\%''. Breaking a hash-only coin requires either more than about $2^{128}$ quantum operations, which no physical computer approaches, or a \emph{structural} quantum break of SHA-256 itself. The best published quantum collision attacks reach only 38 of SHA-256's 64 steps~\cite{hosoyamada2021}. A structural break of SHA-256 would also break Bitcoin's proof-of-work, its Merkle trees and every transaction identifier. The hash-only profile therefore makes ownership exactly as quantum-safe as Bitcoin itself, and no stronger guarantee is possible for any design that keeps SHA-256.
+
+\subsection{Practicability assessment}
+\Cref{tab:practicability} rates each layer on four axes. Engineering effort is judged against prior soft forks. SegWit went from BIP publication (December 2015) to activation in August 2017~\cite{bip141}. Taproot was activated at block 709{,}632 in November 2021, almost two years after its BIPs were published~\cite{bip341}, and several years after the design first circulated.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Practicability scorecard. Columns: engineering effort, new consensus state, social contention (\checkmark\ = low, $\circ$ = medium, \ding{55}\ = high).}\label{tab:practicability}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm} c c c >{\raggedright\arraybackslash}X@{}}
+\toprule
+Layer & Eng. & State & Social & Main blocker \\
+\midrule
+\Q0 QRT & \checkmark & \checkmark & \checkmark & useless unless \Q3 activates; prefer P2MR \\
+\Q1 P2MR + PQ-tapscript & $\circ$ & \checkmark & $\circ$ & choosing algorithms; 2--14$\times$ weight \\
+\Q2 SA-CDR & \ding{55} & \ding{55} & $\circ$ & registry with expiry and reorg undo; new indexed state in Core; \texttt{OP\_RETURN} politics \\
+\Q3 sunset + canary & \checkmark & \checkmark & \ding{55} & $\Pi$ (freeze debate); timing \\
+\Q4 capacity & $\circ$ & $\circ$ & \ding{55} & block-size politics \\
+\Q5 \Tier{E}, notarisation, \textsf{CLAIM} & $\circ$ & \checkmark & $\circ$ & user action needed before $H_{\mathrm{cut}}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Timeline race.} A realistic path runs as follows. Draft PQ BIPs in 2027; a Blockstream researcher, Jonas Nick, expects a hash-based proposal that year~\cite{cointelegraph2026blockstream}. \Q1 could then activate around 2029--2030, \Q2/\Q3/\Q5 around 2030--2031, and the sunset follow at least three years after \Q1, around 2032--2033. The 2026 forecasts centre on 2033, with a range of 2030--2042~\cite{projecteleven2026}, and put a CRQC within ten years at $28$--$49\%$~\cite{gri2025}. Migrating the UTXO set takes between 54 and 770 days of block space (\cref{tab:migration}). The sunset and the arrival of a CRQC are therefore of the same order: the race is real, and its outcome is uncertain. This is why the v2 changes emphasise \emph{protection that starts before activation}.
+
+\paragraph{Supply coverage.} \Cref{tab:coverage} combines the 2026 exposure figures with the v2 mechanisms. At most about $88.5$--$91.5\%$ of the supply is protectable at all. Even that requires every class to act, or to be rescued, before the relevant deadline.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Supply coverage (approximate; supply $\approx20.1$\,M BTC; exposure from~\cite{projecteleven2026,babbush2026}).}\label{tab:coverage}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm} r >{\raggedright\arraybackslash}X@{}}
+\toprule
+Class & BTC (M) & Condition for protection \\
+\midrule
+Unexposed hash-locked & $\approx13.2$ & none (\Tier{P} after the sunset), or migrate; only in-flight spends before the sunset are at risk \\
+Exposed, active (mostly custodians and reuse) & $\approx4.6$ & migrate, or \Tier{S}/\Tier{E} before $t_Q$ \\
+Exposed, dormant, HD-derived & unknown share of 2.3 & seed found later (\Tier{S}, no deadline) \\
+Exposed, dormant, non-HD (incl.\ $\approx1.72$\,M P2PK) & $\approx1.7$--$2.3$ & \textbf{none possible} (\cref{prop:boundary}); policy $\Pi$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{What can be done now, without any soft fork}\label{sec:now}
+Several protective steps need no consensus change and lose no value if \textsc{QUASAR} is never activated:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Stop exposing keys.} Avoid address reuse and keep long-term holdings in hash-locked outputs (P2WPKH or P2WSH) rather than P2TR, whose output key is exposed.
+  \item \textbf{Timestamp now, enforce later.} \Tier{E} registrations, \Tier{S}/\Tier{P} commitments and notary roots are plain hashes. They can be anchored in \texttt{OP\_RETURN} outputs today, or aggregated by the thousand under one 36-byte anchor (scenario t19). A later soft fork indexes them retroactively from an epoch height. Because protection against a stealth CRQC depends only on \emph{when} a registration was made (\cref{thm:tiere}), this moves the protective date forward by years. It requires only a wallet-level standard for the formats.
+  \item \textbf{Prepare keys.} Generate hash-based PQ keys and recovery codes, and back them up with the seed.
+  \item \textbf{Emergency path.} QSB-style transactions provide quantum-safe spends with no soft fork, at USD\,75--200 per transaction~\cite{levy2026qsb}.
+\end{enumerate}
+
+\subsection{Adversarial review and resulting changes}\label{sec:redteam}
+We re-examined v1.1 adversarially. The review was internal: an independent review started in parallel was cancelled before it reported. Every finding below was reproduced as an executable scenario where possible. \Cref{tab:redteam} lists the findings and \cref{tab:v2changes} the resulting design changes. Findings marked \emph{inherent} cannot be fixed by any soft fork. They are restated in \cref{thm:no100} and \cref{sec:limits}.
+
+\begin{table}[!htbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Findings of the adversarial review of v1.1 (H = high, M = medium, L = low).}\label{tab:redteam}
+\begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}p{4.1cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+Sev. & Finding & Attack / failure scenario & Status in v2 \\
+\midrule
+H & Canary grace $G=4{,}320$ is a free-theft window & proven CRQC sweeps exposed coins with plain ECC signatures for 30 days (t20) & fixed: $G=6$ \\
+H & Lattice primary adds a non-hash assumption & 2026 quasi-polynomial (asymptotic) algorithm for module lattices; HAWK broken & fixed: hash-based primary, hash-only profile \\
+H & Satoshi-era P2PK keys are uncompressed (65\,B) & v1.1 \Tier{E} accepted only 33-byte keys, so the largest exposed class could not register & fixed: 33/65-byte keys (t19) \\
+H & Electrum ``standard'' wallets use $m/c/i$ with no hardened step & hardened-boundary rule rejects every xprv; leaked master xpub $+$ Shor yields master xprv & fixed: seed tier (seed $S$ is the hash boundary; t21) \\
+H & Protection starts only at activation & stealth CRQC before activation can register first or simply spend & mitigated: retroactive anchors from $H_{\mathrm{epoch}}$; otherwise \emph{inherent} (O3) \\
+H & Majority enforcement under extreme bribery & a thief holding stolen value can bribe miners to stop enforcing & \emph{inherent} to soft forks; economic nodes must enforce \\
+M & Unbounded derivation and Merkle paths & 100-step path forces 100 EC multiplications per input (DoS) & fixed: $\le8$ steps, depth $\le32$ (t22) \\
+M & Permanent per-key registration state & spam inflates consensus state indefinitely & fixed: aggregated anchors, $O(1)$ state per anchor \\
+M & Lightning incompatible with sunset & penalty and HTLC timeouts are shorter than SA-CDR delays; commitment transactions cannot be notarised & \emph{out of scope}: PQ channel designs needed before $H_{\mathrm{sun}}$ \\
+M & Non-upgraded and SPV nodes & accept forged-ECC spends in the mempool and on minority branches & \emph{inherent}; nodes must upgrade \\
+M & \Q0 depends on \Q3 and on leaf version \texttt{0xC2} & key path stays open if \Q3 never activates; a data-restricting fork (BIP-110 style) could ban unknown leaf versions & guidance: prefer P2MR; reserve \texttt{0xC2} by BIP \\
+M & \texttt{OP\_RETURN} dependence & data-carrier filtering by some node software hinders relay of evidence & policy coordination; anchors minimise bytes \\
+M & \Tier{S} reveals a whole subtree & UTXOs outside the plan, and later receipts, become classically stealable & wallet sweeping; \Tier{Z} long term \\
+L & HASH160 has an 80-bit Grover margin & \Tier{P} on 160-bit outputs is weaker than on 256-bit ones & transitional only; migrate to P2MR \\
+L & Watchtower dependence & override windows need monitoring, which leaks locators to the watchtower & self-hosted watchtowers \\
+L & Proofs are sketches; model $\neq$ Bitcoin Core & no machine-checked proofs, no peer review yet & future work \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Design changes from v1.1 to v2.0.}\label{tab:v2changes}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.2cm}@{}}
+\toprule
+Component & v2.0 change & Evidence \\
+\midrule
+\Q1 algorithm roles & hash-based leaf mandatory and primary; lattice optional, never alone & \cref{thm:bestpossible} \\
+\Q3 canary & grace $G$ from 4{,}320 to 6 blocks & t20 \\
+\Q2 \Tier{S} & new seed tier for wallets without a hardened step (Electrum standard, early Coldcard default) & t21 \\
+\Q2/\Q5 parsing & bounds: $\le8$ derivation steps, Merkle depth $\le32$ & t22 \\
+\Q5 \Tier{E} & 65-byte keys; aggregated anchors; retroactive indexing from $H_{\mathrm{epoch}}$ & t19 \\
+Guidance & P2MR before QRT; 256-bit outputs for long-term holdings; register early & \cref{sec:now} \\
+Claims & ``complete migration'' replaced by \cref{thm:no100,thm:bestpossible} & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{keybox}{Answer to the re-analysis question}
+\textbf{Can \textsc{QUASAR} be put into practice?} Yes, technically. Every rule is a soft fork (\cref{thm:softfork}, 0 violations in 700 differential tests) and the rules are implementable. In practice, however, it requires several years of Bitcoin Core engineering, broad social consensus (above all on $\Pi$ and on the sunset date), and user action before an unknown deadline.
+
+\textbf{Does it give 100\% quantum protection?} No, and nothing can (\cref{thm:no100}). What it can give is this. For coins migrated to the hash-only profile, protection against Shor is \emph{complete}, because no spending path uses ECDLP any more. Protection against every other quantum algorithm equals that of SHA-256 under generic attack, at about $2^{128}$ operations, and this is provably optimal for oracle algorithms (\cref{thm:bestpossible}). That is the same assumption Bitcoin's proof-of-work rests on. Coins that are not migrated or registered before a CRQC appears, and about 1.7--2.3\,M BTC of dormant exposed coins in particular, remain outside any protection.
+\end{keybox}

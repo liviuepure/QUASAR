@@ -1,0 +1,57 @@
+\section{Introduction}\label{sec:intro}
+
+Bitcoin's spending authorisation rests almost entirely on the hardness of the elliptic-curve discrete-logarithm problem (ECDLP) over secp256k1. Pay-to-public-key (P2PK), pay-to-public-key-hash (P2PKH), segregated-witness (SegWit) v0 and Taproot outputs~\cite{bip141,bip340,bip341,bip342} all ultimately require either an ECDSA or a BIP-340 Schnorr signature. Shor's algorithm~\cite{shor1997} solves ECDLP in polynomial time on a fault-tolerant quantum computer. A \emph{cryptographically relevant quantum computer} (CRQC) would therefore let its operator spend any coin whose public key it can learn.
+
+For most of the past decade this threat could be treated as distant. Early estimates for 256-bit curves required about 2{,}330 logical qubits and $\sim 10^{11}$ Toffoli gates~\cite{roetteler2017}. Physical-layer analyses put Bitcoin-relevant attack windows at $1.3\times10^{7}$ physical qubits for a one-day break and $3.17\times 10^{8}$ for a one-hour break~\cite{webber2022}.
+
+The picture changed sharply in 2025--2026. Babbush \emph{et~al.}\ (Google Quantum AI, the Ethereum Foundation and Stanford) gave ECDLP-256 circuits with at most $1{,}200$ logical qubits and $9\times10^{7}$ Toffoli gates. Equivalently, the attack needs fewer than $5\times10^{5}$ physical superconducting qubits at a $10^{-3}$ error rate and $18$--$23$ minutes per key, or $9$--$12$ minutes with precomputation~\cite{babbush2026}. Chevignard, Fouque and Schrottenloher reduced the logical width to about $1{,}200$ qubits~\cite{chevignard2026}, and subsequent work reached $835$ logical qubits~\cite{luo2026}. Neutral-atom~\cite{cain2026} and trapped-ion~\cite{haner2026ions} architectures were costed at a few tens of thousands of physical qubits and days to weeks per key. On the hardware side, Google's Willow processor demonstrated below-threshold surface-code memory~\cite{willow2025}.
+
+Policy has followed. The final NIST IR~8547 deprecates all elliptic-curve and RSA signatures after 2030 and disallows them after 2035~\cite{nistir8547}. The most recent expert survey puts the likelihood of a CRQC within ten years at $28$--$49\%$~\cite{gri2025}.
+
+\paragraph{Two exposures.}
+The Bitcoin-specific risk has two components.
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Long-exposure} coins are those whose public key is already visible: P2PK outputs, reused addresses, Taproot outputs (whose output key \emph{is} a public key) and bare multisig. They can be attacked at leisure by a slow CRQC. In 2026 they hold roughly $6.9$ million BTC, including about $1.72$ million BTC in P2PK~\cite{projecteleven2026,babbush2026}.
+  \item \emph{Short-exposure} (in-flight) attacks target a public key that is revealed only when its owner broadcasts a spend. The attacker must recover the private key and replace the transaction before it confirms. A CRQC that recovers a key in nine minutes succeeds against a next-block confirmation with probability $e^{-0.9}\approx 0.41$, a figure we derive in \cref{prop:inflight} and which agrees with~\cite{babbush2026}.
+\end{itemize}
+Hash-based address formats are therefore not a durable defence. The \emph{act of migrating} exposes the key.
+
+\paragraph{The soft-fork constraint.}
+A hard fork could in principle replace secp256k1 wholesale, or even roll back stolen coins, as has been proposed for Ethereum~\cite{buterin2024hardfork}. Bitcoin's governance culture strongly resists hard forks, however. Every past consensus upgrade --- P2SH~\cite{bip16}, SegWit~\cite{bip141} and Taproot~\cite{bip341} --- was a soft fork: it \emph{restricted} the set of valid blocks, so non-upgraded nodes keep following the chain. The August 2026 chain split caused by the BIP-110 activation attempt~\cite{bip110} is a reminder that even soft forks carry coordination risk when they are contested. A hard fork would multiply that risk.
+
+This paper therefore studies the following question:
+
+\begin{keybox}{Research question}
+Can Bitcoin migrate \emph{completely} to post-quantum authorisation --- new outputs, existing outputs whose keys are hidden, and existing outputs whose keys are exposed --- using \emph{only} soft forks, so that every non-upgraded node keeps accepting the upgraded chain? If so, what is the minimal set of consensus rules, what does each rule cost, and which residual problems are genuinely political rather than technical?
+\end{keybox}
+
+\subsection{Contributions}
+\begin{enumerate}[leftmargin=1.6em,label=\textbf{C\arabic*.}]
+  \item \textbf{Formal model and the additive-authentication principle} (\cref{sec:formal}). We formalise validity predicates and soft forks over UTXO ledgers. We prove that, for any soft fork, the new spending predicate of a legacy output must be the legacy predicate conjoined with additional constraints (\cref{lem:additive}). Every post-quantum rescue of legacy coins therefore carries a \emph{vestigial} ECC signature whose forgeability is irrelevant, and its security must come entirely from the added conjunct. We also identify the consensus constraints that decide \emph{where} such conjuncts can be carried (\cref{tab:hooks}).
+
+  \item \textbf{The \textsc{QUASAR} framework} (\cref{sec:design}), five layers that each activate as a soft fork:
+  \begin{itemize}[leftmargin=1.2em,nosep]
+    \item \Q0, \emph{Quantum-Ready Taproot}: a wallet convention that commits to a dormant PQ leaf under a reserved leaf version, available immediately without consensus change;
+    \item \Q1, \emph{PQ-tapscript} (leaf version \texttt{0xC2}): algorithm-agile \op{OP_CHECKSIGPQ} opcodes for BIP-360 P2MR outputs and Taproot trees, with a validation-weight schedule $c_{\mathrm{alg}}$ calibrated from measured verification cost;
+    \item \Q2, \emph{SA-CDR}: secret-anchored commit--delay--reveal with evidence tiers, a hardened-boundary rule, earliest-commitment priority by public locator, and an asymmetric-delay override window;
+    \item \Q3, \emph{canary-bounded sunset} of ECC authorisation with an explicit policy for unrescuable coins;
+    \item \Q4, an \emph{optional} capacity extension, analysed but not recommended by default;
+    \item \Q5, support for \emph{legacy and immutable wallets} (\cref{sec:q5}): hidden pre-cutoff ECC attestations (\Tier{E}) in PQ-key or paper-recovery-code mode, wtxid notarisation of pre-signed transactions, and a \textsf{CLAIM} policy with owner override for dormant coins.
+  \end{itemize}
+
+  \item \textbf{Security analysis} (\cref{sec:security}). We prove that \textsc{QUASAR} is a soft fork (\cref{thm:softfork}). We give concrete bounds on a Shor-capable adversary for each output class (\cref{thm:pqtap,thm:qrt,thm:tierp,thm:tiers}), including a \emph{hardened-boundary lemma} (\cref{lem:hardened}). That lemma shows exactly which leaked extended public keys break rescue and how a single consensus rule neutralises the common case.
+
+  \item \textbf{Re-analysis} (\cref{sec:reanalysis}, new in v2.0). We prove that complete quantum protection is impossible (\cref{thm:no100}) and derive the strongest achievable guarantee (\cref{thm:bestpossible}). We map Bitcoin's whole quantum attack surface, including 2026 lattice cryptanalysis, assess practicability, and report an adversarial review that led to six design fixes.
+  \item \textbf{\textsc{QUASAR}-Shield} (\cref{sec:shield}, new in v2.1). We separate theft resistance from accessibility and show that a default-deny profile admitting only non-leakable evidence makes theft impossible for \emph{every} output after the trigger, with no assumption about owner behaviour (\cref{thm:shield}). We prove this profile maximal (\cref{prop:leakable}), characterise its frozen set exactly (\cref{cor:frozen}), and give a three-stage deployment plan whose first stage needs no consensus change.
+  \item \textbf{Reference implementation and measurements} (\cref{sec:eval}). An executable specification, together with twenty-five adversarial scenario tests (two of them differential soft-fork tests over 700 random transactions) and a whole-population simulation of fifteen account classes, accompanies the paper. We report same-machine verification benchmarks for secp256k1 ECDSA and Schnorr and for six ML-DSA and SLH-DSA parameter sets. From these we derive validation-weight costs, worst-case block validation time, the weight and throughput of every authorisation path, the on-chain overhead and state bound of the SA-CDR registry, and migration-duration estimates.
+\end{enumerate}
+
+\subsection{Scope and non-goals}
+\textsc{QUASAR} does not introduce a new signature scheme. It is agnostic between lattice-based schemes (ML-DSA~\cite{fips204}, FN-DSA~\cite{falcon2020}) and hash-based schemes (SLH-DSA~\cite{fips205}, the Bitcoin-tuned variants of~\cite{kudinov2025hbs} and SHRINCS~\cite{nick2026shrincs,shrincs2026bip}), and registers them through an agility byte.
+
+It does not address quantum attacks on proof-of-work. Grover's quadratic speed-up does not threaten mining at realistic hardware scales~\cite{aggarwal2018,milton2025chaincode}.
+
+Finally, it does not resolve the property-rights question raised by coins that admit no knowledge asymmetry at all, such as Satoshi-era P2PK coins whose owners never act. \Cref{prop:boundary} shows that this set cannot be protected by any rule. It is exposed as a policy parameter $\Pi$, and \cref{sec:discussion} presents the arguments of each side.
+
+\subsection{Organisation}
+\Cref{sec:background} reviews Bitcoin's script versions, Taproot, BIP-32 and the quantum algorithms involved. \Cref{sec:threat} defines the adversary and classifies exposure. \Cref{sec:formal} develops the formal soft-fork model. \Cref{sec:related} surveys existing proposals. \Cref{sec:design} specifies \textsc{QUASAR} and \cref{sec:q5} extends it to legacy and immutable wallets. \Cref{sec:security} analyses its security, and \cref{sec:eval} evaluates it. \Cref{sec:reanalysis} re-examines the design and \cref{sec:shield} derives the Shield profile. \Cref{sec:discussion} discusses deployment and governance, and \cref{sec:conclusion} concludes. The appendices contain listings of the reference implementation and a parameter summary.

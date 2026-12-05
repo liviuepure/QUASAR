@@ -1,0 +1,54 @@
+\section{Existing Proposals}\label{sec:related}
+
+Bitcoin's post-quantum discussion has produced a set of partial mechanisms. \textsc{QUASAR} integrates and extends them. We group them by function and summarise them in \cref{tab:related}.
+
+\paragraph{New output types.} BIP-360 started in 2024 as P2QRH, with hashed PQ keys and built-in FN-DSA, ML-DSA and SLH-DSA. By mid-2025 it had been redefined as Taproot without a key path. Since February 2026 it is P2MR: SegWit v2, \texttt{bc1z} addresses, no internal key, and no PQ algorithm of its own~\cite{bip360}. P2MR protects against long-exposure attacks on the output itself. It does not by itself add any PQ authorisation, so spends through \texttt{0xC0} leaves remain exposed in flight~\cite{babbush2026}. An alternative ``P2TRv2'' keeps a key path until a trigger fires; it was debated during 2026 but is not specified as a BIP.
+
+\paragraph{PQ signature opcodes.} Corallo proposed adding a hash-based signature check to tapscript so that users can commit to a PQ leaf now and later disable key-path spending~\cite{corallo2024}. Blockstream proposed \op{OP_CHECKSHRINCS}, which combines a compact stateful mode with an SLH-DSA-compatible stateless fallback~\cite{nick2026shrincs,shrincs2026bip}. Kudinov and Nick~\cite{kudinov2025hbs} and Zakharov et al.~\cite{zakharov2026lattice} studied Bitcoin-specific parameterisations of hash-based and lattice-based schemes. As of November 2026 none of these opcodes has a BIP number, and no document fixes validation-cost accounting for PQ checks~\cite{shrincs2026bip}.
+
+\paragraph{Sunset and rate limiting.} BIP-361 (Lopp et al.) is an Informational draft for a phased sunset. Phase~A forbids sending to quantum-vulnerable outputs about three years after activation. Phase~B, roughly two years later, invalidates ECDSA and Schnorr spends unless they go through a quantum-safe rescue protocol~\cite{bip361}. The earlier QRAMP proposal of Cruz is a distinct design~\cite{cruz2025qramp}. Hourglass limits the number of P2PK spends per block~\cite{beast2025hourglass}; Hourglass~V2 limits them to one output and 1\,BTC per block~\cite{casey2026hourglass}. Lopp argued against allowing quantum recovery of unrescuable coins at all~\cite{lopp2025against}, a position that remains contested.
+
+\paragraph{Triggers.} Wuille proposed a NUMS ``tripwire'' output whose spend would prove a discrete-logarithm break and trigger EC disabling, with a miner-signalled ``lockdown'' as backup~\cite{wuille2026tripwire}. Dryja proposed a temporary soft fork triggered by an on-chain quantum puzzle~\cite{dryja2025commit}.
+
+\paragraph{Commit--delay--reveal.} The idea goes back to Fawkescoin, a currency built without public-key cryptography~\cite{bonneau2014fawkes}. Ruffing adapted it to Bitcoin in 2018, with priority to the first commitment~\cite{ruffing2018ml}. Dryja refined the scheme in 2025 into ``Lifeboat'': per-address commitments, ``first valid commitment wins'' and a node-side index~\cite{dryja2025commit}. He also documented its weaknesses: reorg theft, the need to post commitments in a pre-PQ world, the requirement to spend all UTXOs of an address together, and multisig degrading to 1-of-$N$. Conduition's DropKick (August 2026) generalises the witness to any address-derivation function, including a hardened BIP-32 xpriv such as $m/44'/0'$. It hides the commitment in an \texttt{OP\_RETURN} or a leaf and requires a fixed delay $\Delta$ (e.g.\ 1{,}440 blocks). It explicitly avoids any ordering of commitments, assuming instead that ``the spender is the only party holding a valid commitment of that age''~\cite{conduition2026dropkick}.
+
+\paragraph{Pre-quantum attestations and pre-signed transactions.} Wandersleb proposed pre-emptive commitments to pre-signed migration transactions. After conduition showed that txids can be computed for unsigned SegWit spends, these commitments were made to \emph{wtxids}, and the design gained a 144-block counter-reveal window in which older commitments win~\cite{wandersleb2025preemptive}. Shinobi proposed layering three recovery methods for hashed address types: BIP-32 derivation proofs; ``stateful timestamped proofs'', i.e.\ signatures by the existing key over a new quantum-safe key, timestamped before a deadline, for active non-HD users; and commit--reveal for inactive non-HD users. Shinobi left P2PK and bare scripts uncovered~\cite{shinobi2026recovery}. QSAVE (Tagg, November 2026) requires a second factor for unmigrated inputs, either a seed proof or a PQ binding committed before a cutoff. It routes inputs without one into an off-chain lost-property escrow~\cite{optech2026nov}. \Q5 (\cref{sec:q5}) builds on these ideas. It makes registrations \emph{hidden}, so that registering does not expose a hash-locked key. It adds an earliest-registration override window and a paper recovery-code mode for ECC-only devices. It extends coverage to active P2PK owners, and it shows that wtxid notarisation needs no priority rule.
+
+\paragraph{Zero-knowledge proofs of seed knowledge.} Sattath and Wyborski formalised \emph{signature lifting}: when a post-quantum one-way function lies on the key-derivation path, a pre-quantum signature can be lifted to a post-quantum one~\cite{sattath2023lifting}. Buterin proposed STARK proofs of seed knowledge for Ethereum, combined with a rollback hard fork~\cite{buterin2024hardfork}. For Bitcoin, Osuntokun released a risc0 STARK prover for the relation ``$K$ is the BIP-86 key derived from seed $s$ along path $p$''. Its succinct proofs are 222{,}668\,B and take about a minute to produce on a laptop. A hardened-xpriv variant proves in 2--3\,s, and recursion aggregates any number of proofs into a constant-size proof of about 223\,kB~\cite{osuntokun2026stark}.
+
+\paragraph{Without consensus changes.} Heilman showed how Lamport-style signatures can be layered over ECDSA signature sizes~\cite{heilman2024lamport}. ColliderScript builds covenants from 160-bit hash collisions at a cost of $\approx2^{86}$ hash queries per spend~\cite{heilman2024collider}. In 2026, StarkWare's QSB showed quantum-safe legacy-script spends with no soft fork at all. QSB makes the RIPEMD-160 of a transaction-bound key land on a valid DER signature with probability $\approx2^{-46}$, which costs roughly USD\,75--200 of GPU time per transaction~\cite{levy2026qsb}. A first mainnet transaction was mined in August 2026 through a non-standard submission channel~\cite{starkware2026mined}. QSB is valuable as an emergency lifeboat but is not a scalable migration path.
+
+\paragraph{Formal results.} Ruffing proved that Taproot, viewed as a commitment scheme, is binding and hiding in the QROM. A quantum attacker needs at least $\approx2^{81}$ SHA-256 evaluations to \emph{create} an output that it can later open to an unexpected Merkle root, and the root stays hidden until revealed~\cite{ruffing2025taproot}. This is the theoretical foundation for disabling the key path by soft fork while script paths stay secure. The Chaincode report surveys the whole landscape and estimates UTXO-set migration at 76--568 days, depending on the share of block space allocated~\cite{milton2025chaincode}.
+
+\begin{table}[t]
+\centering\small
+\caption{Comparison of migration mechanisms. ``SF'' = soft fork; ``Exp.'' = protects already-exposed HD keys; ``In-flight'' = protects hidden keys during migration.}\label{tab:related}
+\begin{tabularx}{\linewidth}{@{}l c c c c >{\raggedright\arraybackslash}X@{}}
+\toprule
+Mechanism & SF & PQ auth. & Exp. & In-flight & Remarks \\
+\midrule
+BIP-360 P2MR~\cite{bip360} & \ding{51} & --- & --- & --- & output layer only; depth-0 trees anyone-can-spend \\
+PQ opcode (Corallo, SHRINCS)~\cite{corallo2024,shrincs2026bip} & \ding{51} & \ding{51} & --- & --- & no cost accounting, no BIP number \\
+BIP-361 sunset~\cite{bip361} & \ding{51} & --- & \ding{51}$^{a}$ & \ding{51}$^{a}$ & rescue protocol unspecified \\
+Hourglass V1/V2~\cite{beast2025hourglass,casey2026hourglass} & \ding{51} & --- & --- & --- & rate limit for P2PK \\
+Lifeboat~\cite{dryja2025commit} & \ding{51} & --- & --- & \ding{51} & first-valid-commitment; reorg/co-signer issues \\
+DropKick~\cite{conduition2026dropkick} & \ding{51} & --- & \ding{51}$^{b}$ & \ding{51} & no ordering; single delay; hardened xpriv witness \\
+STARK seed proof~\cite{osuntokun2026stark} & \ding{51} & --- & \ding{51} & --- & $\approx$223\,kB per batch; new verifier in consensus \\
+QSB~\cite{levy2026qsb} & none & \ding{51}$^{c}$ & --- & \ding{51} & USD 75--200/tx; non-standard \\
+Wandersleb pre-emptive~\cite{wandersleb2025preemptive} & \ding{51} & --- & \ding{51}$^{d}$ & \ding{51} & wtxid commitments; counter-reveal window \\
+Shinobi layered~\cite{shinobi2026recovery} & \ding{51} & --- & \ding{51} & \ding{51} & timestamped proofs; P2PK not covered \\
+\midrule
+\textbf{\textsc{QUASAR} (this work)} & \ding{51} & \ding{51} & \ding{51} & \ding{51} & tiers, priority, override windows, hardened boundary, hidden attestations incl.\ P2PK, notarisation, canary-bounded sunset, measured costing \\
+\bottomrule
+\end{tabularx}
+
+\raggedright\footnotesize $^{a}$ conditional on a rescue protocol to be specified. $^{b}$ assumes no other party holds an equally old commitment. $^{c}$ hash-based puzzle in legacy script, not a standardised signature. $^{d}$ for owners who pre-sign before the deadline.
+\end{table}
+
+\paragraph{Position of this work.} \textsc{QUASAR} differs from the closest prior work in four respects.
+\begin{enumerate}[leftmargin=1.5em,nosep]
+  \item It makes the additive-authentication constraint explicit and proves the soft-fork property of the whole design.
+  \item It replaces DropKick's single delay and unordered commitments with \emph{tiered evidence}, \emph{public locators} with earliest-commitment priority, and an \emph{asymmetric-delay override window}. HD-wallet owners can therefore defeat claims built on leaked public keys, which DropKick's ``only party with an old commitment'' assumption cannot guarantee.
+  \item It introduces a consensus-level \emph{hardened-boundary rule} that neutralises the leaked-xpub attack, which we show is otherwise fatal to xpriv-based rescue (\cref{lem:hardened}).
+  \item It calibrates PQ validation costs from same-machine measurements and integrates P2MR, a dormant-leaf convention for existing Taproot wallets and a canary-bounded sunset into one activation plan.
+\end{enumerate}

@@ -1,0 +1,142 @@
+\section{Background}\label{sec:background}
+
+\subsection{Transactions, scripts and weight}
+A Bitcoin transaction $\mathit{tx}$ consumes a list of unspent transaction outputs (UTXOs) and creates new ones. Each output carries an amount and a \emph{scriptPubKey} $\sigma_{\mathrm{out}}$ that defines its spending condition. Each input references an outpoint $o=(\mathit{txid},n)$ and supplies authorisation data: a \emph{scriptSig} for legacy outputs, a \emph{witness} stack for SegWit outputs~\cite{bip141}.
+
+Since SegWit, block capacity is measured in \emph{weight units} (WU). Let $|\mathit{tx}|_{b}$ be the size of the serialisation without witness data and $|\mathit{tx}|_{w}$ the size of the witness data, including the marker and flag bytes. Then
+\begin{equation}\label{eq:weight}
+  w(\mathit{tx}) \;=\; 4\,|\mathit{tx}|_{b} + |\mathit{tx}|_{w},\qquad
+  \sum_{\mathit{tx}\in B} w(\mathit{tx}) \;\le\; W_{\max} = 4\,000\,000\WU ,
+\end{equation}
+and the \emph{virtual size} is $\mathrm{vsize}(\mathit{tx})=\lceil w(\mathit{tx})/4\rceil$. Witness bytes are therefore discounted by a factor of four relative to base bytes. This discount matters a great deal for post-quantum signatures, which are large. With a target inter-block time $T=600$\,s, the throughput of a homogeneous workload of transactions of weight $w$ is
+\begin{equation}\label{eq:tps}
+  \mathrm{TPS}(w) \;=\; \frac{W_{\max}}{w\cdot T}.
+\end{equation}
+
+\paragraph{Output types.} \Cref{tab:outputs} summarises the output types relevant to this paper and what each reveals about its key.
+
+\begin{table}[t]
+\centering\small
+\caption{Bitcoin output types and quantum exposure (``at rest'' = before any spend).}\label{tab:outputs}
+\begin{tabularx}{\linewidth}{@{}l l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Type & scriptPubKey & Key at rest & Notes \\
+\midrule
+P2PK & \texttt{<pk> CHECKSIG} & exposed & Satoshi-era coinbase outputs; $\approx1.72$\,M BTC~\cite{projecteleven2026}. \\
+P2MS (bare) & \texttt{m <pk$_1$..pk$_n$> n CHECKMULTISIG} & exposed & negligible value. \\
+P2PKH & \texttt{DUP HASH160 <h> EQUALVERIFY CHECKSIG} & hidden ($h=\mathrm{H160}(pk)$) & exposed after first spend from the address. \\
+P2SH / P2WSH & hash of redeem / witness script & hidden & script (and its keys) revealed at spend. \\
+P2WPKH & \texttt{0 <h>} & hidden & witness of exactly two items (consensus). \\
+P2TR & \texttt{1 <Q>} & \textbf{exposed} & $Q$ is a tweaked public key; key path is ECDLP-vulnerable. \\
+P2MR (BIP-360) & \texttt{2 <r>} & no key & Merkle root of tapscript leaves, no key path~\cite{bip360}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Taproot, tapscript and P2MR}\label{sec:bg-taproot}
+Let $G$ be the generator of secp256k1, of prime order $n$, and let
+\begin{equation}\label{eq:tagged}
+  H_t(x)=\mathrm{SHA256}\big(\mathrm{SHA256}(t)\,\|\,\mathrm{SHA256}(t)\,\|\,x\big)
+\end{equation}
+denote BIP-340 tagged hashing~\cite{bip340}. A Taproot output commits to an internal key $P$ and a script tree with Merkle root $m$:
+\begin{equation}\label{eq:taptweak}
+  t = H_{\textsf{TapTweak}}(x(P)\,\|\,m),\qquad Q = P + tG,
+\end{equation}
+and the scriptPubKey is $\texttt{OP\_1}\,\langle x(Q)\rangle$. A leaf with version $v$ and script $s$ hashes to
+\begin{equation}\label{eq:leaf}
+  k_0 = H_{\textsf{TapLeaf}}\big(v \,\|\, \mathrm{cs}(|s|)\,\|\, s\big),
+\end{equation}
+where $\mathrm{cs}(\cdot)$ is the CompactSize encoding. Internal nodes are computed along the path $(e_0,\dots,e_{d-1})$ given in the control block $c$ as
+\begin{equation}\label{eq:branch}
+  k_{j+1}=H_{\textsf{TapBranch}}\big(\min(k_j,e_j)\,\|\,\max(k_j,e_j)\big).
+\end{equation} Taproot outputs can be spent in two ways:
+\begin{itemize}[leftmargin=1.5em]
+  \item by \emph{key path}, with a BIP-340 signature under $Q$;
+  \item by \emph{script path}, revealing $s$ together with $c=(v\,|\,\mathrm{parity}(Q))\,\|\,x(P)\,\|\,e_0\|\cdots\|e_{d-1}$.
+\end{itemize}
+
+Three rules of BIP-341/342 are the soft-fork hooks this paper builds on:
+\begin{enumerate}[label=(H\arabic*),leftmargin=2.2em]
+  \item \emph{Unknown leaf versions} (any even $v\neq\texttt{0xC0}$, $v\neq\texttt{0x50}$) are unconditionally valid~\cite{bip341}. The values recommended for future versions are the 32 even bytes in $[\texttt{0xC0},\texttt{0xFE}]$ and a short list of others; we use $v=\texttt{0xC2}$.
+  \item \emph{\op{OP_SUCCESSx}} opcodes make a tapscript succeed unconditionally, so a later soft fork can give them semantics~\cite{bip342}.
+  \item The \emph{annex}, a final witness element prefixed with \texttt{0x50}, is committed to by signatures but otherwise ignored~\cite{bip341}.
+\end{enumerate}
+Tapscript also enforces a \emph{validation-weight budget}:
+\begin{equation}\label{eq:budget}
+  \beta_0 = 50 + |\text{witness}|,\qquad \beta \leftarrow \beta - 50\ \text{for each signature check with a non-empty signature},
+\end{equation}
+and fails if $\beta<0$. This is the hook we generalise for PQ signatures in \cref{sec:q1-cost}. Crucially, BIP-342 \emph{retains} the 520-byte limit on stack elements, both in the initial stack and in pushes~\cite{bip342}. That limit excludes every standardised PQ public key or signature except SLH-DSA public keys.
+
+BIP-360, \emph{Pay-to-Merkle-Root} (P2MR), defines SegWit version~2 outputs whose 32-byte program is a tapscript Merkle root $r$. There is no internal key and no key path; the control block is $1+32d$ bytes~\cite{bip360}. As of draft v0.12.1 (July 2026), BIP-360 deliberately makes \emph{depth-zero} trees anyone-can-spend, which pushes wallets to include a fallback leaf~\cite{bip360}. BIP-360 defines no PQ signature algorithm. It is the output layer on which PQ opcodes are meant to be deployed.
+
+\subsection{Hierarchical deterministic wallets}\label{sec:bg-bip32}
+BIP-32~\cite{bip32} derives a tree of keys from a seed $S$. The master node is
+\begin{equation}\label{eq:master}
+  I = \mathrm{HMAC\text{-}SHA512}(\texttt{"Bitcoin seed"},S),\qquad (k_m,c_m) = (I_L, I_R).
+\end{equation}
+The child of $(k,c)$ at index $i$ is computed as
+\begin{equation}\label{eq:ckd}
+  I = \begin{cases}
+    \mathrm{HMAC\text{-}SHA512}\big(c,\;\texttt{0x00}\|\mathrm{ser}_{256}(k)\|\mathrm{ser}_{32}(i)\big) & i\ge 2^{31}\ \text{(hardened)},\\
+    \mathrm{HMAC\text{-}SHA512}\big(c,\;\mathrm{ser}_P(kG)\|\mathrm{ser}_{32}(i)\big) & i<2^{31}\ \text{(normal)},
+  \end{cases}
+\end{equation}
+\begin{equation}\label{eq:ckd2}
+  k_i = I_L + k \bmod n,\qquad c_i = I_R .
+\end{equation}
+Normal derivation has the well-known property that the parent \emph{extended public key} $(K=kG,c)$ together with any child private key $k_i$ reveals the parent private key: $k = k_i - I_L \bmod n$, where $I_L$ is computable from $(K,c)$ alone~\cite{bip32}. This property becomes decisive in a post-quantum world, where any $k_i$ can be computed from $k_iG$ by Shor's algorithm (\cref{lem:hardened}). Standard derivation paths~\cite{bip84,bip86} have the form $m/\mathit{purpose}'/\mathit{coin}'/\mathit{account}'/\mathit{chain}/\mathit{index}$, with three hardened steps. In practice, watch-only software and multisig coordinators receive the \emph{account-level} extended public key.
+
+\subsection{Quantum algorithms relevant to Bitcoin}\label{sec:bg-quantum}
+\paragraph{Shor's algorithm.} For a group of order $n$, Shor's algorithm recovers $k$ from $kG$ with $O(\log n)$ logical qubits and $\tilde O(\log^3 n)$ gates~\cite{shor1997,proos2003}. \Cref{tab:shor} collects the resource estimates for 256-bit prime-field curves.
+
+\begin{table}[t]
+\centering\small
+\caption{Resource estimates for 256-bit ECDLP (secp256k1 / P-256). Physical figures depend on error-rate and cycle-time assumptions stated in each source.}\label{tab:shor}
+\begin{tabularx}{\linewidth}{@{}l r r >{\raggedright\arraybackslash}X@{}}
+\toprule
+Work & Logical qubits & Toffoli count & Physical resources / runtime \\
+\midrule
+Proos--Zalka 2003~\cite{proos2003} & $\approx 6n$ & --- & first ECDLP-specific circuit design \\
+Roetteler et al.\ 2017~\cite{roetteler2017} & 2{,}330 & $\approx1.3\times10^{11}$ & $9n+2\lceil\log_2 n\rceil+10$ qubits \\
+H{\"a}ner et al.\ 2020~\cite{haner2020} & 2{,}124 & $\approx2^{30}$ & improved arithmetic \\
+Webber et al.\ 2022~\cite{webber2022} & --- & --- & $1.3\times10^{7}$ phys.\ (1 day), $3.17\times10^{8}$ (1 hour) \\
+Litinski 2023~\cite{litinski2023} & --- & $5\times10^{7}$/key (amortised) & 6{,}000 modules; one key per $\sim$10 min \\
+Babbush et al.\ 2026~\cite{babbush2026} & $\le1{,}200$ & $\le9\times10^{7}$ & $<5\times10^{5}$ phys.\ @ $10^{-3}$; 18--23 min (9--12 primed) \\
+Chevignard et al.\ 2026~\cite{chevignard2026} & $\approx1{,}193$ & $2^{38.98}$/run & 22 runs, space-optimised \\
+Luo et al.\ 2026~\cite{luo2026} & 835 & $O(n^3/\log n)$ & space-efficient point addition \\
+H{\"a}ner et al.\ 2026~\cite{haner2026ions} & $\approx1{,}450$ & $\approx4\times10^{7}$ & 19{,}397 trapped ions; $\approx25.7$ days \\
+Cain et al.\ 2026~\cite{cain2026} & --- & --- & $\approx2.6\times10^{4}$ neutral atoms; ``a few days'' \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Grover's algorithm.} An unstructured preimage search over $N=2^{\ell}$ elements requires $\Theta(\sqrt N)$ queries~\cite{grover1996}, and this is optimal~\cite{zalka1999}. Grover search parallelises poorly. With $M$ independent machines, each searching a $1/M$ fraction of the domain, the depth is $\frac{\pi}{4}\sqrt{N/M}$ and the total work is $\sqrt{MN}$. Under a maximum circuit depth of $D$ Grover iterations, the attacker needs
+\begin{equation}\label{eq:grover-depth}
+  M = \frac{N}{D^{2}}\quad\text{machines and}\quad W = M D = \frac{N}{D}\ \text{iterations in total}.
+\end{equation}
+For collisions, the Brassard--H{\o}yer--Tapp algorithm uses $O(N^{1/3})$ queries, at the price of $O(N^{1/3})$ quantum memory~\cite{bht1998}. Security proofs for hash-based constructions against quantum adversaries are given in the quantum random-oracle model (QROM)~\cite{boneh2011qrom}.
+
+\subsection{Post-quantum signature schemes}\label{sec:bg-pqsig}
+\Cref{tab:pqsizes} lists the schemes considered in this paper. Only ML-DSA (FIPS~204) and SLH-DSA (FIPS~205) are final NIST standards~\cite{fips204,fips205}. FN-DSA (Falcon) awaits FIPS~206, which had no public draft as of late 2026, so its sizes are those of the Round-3 specification~\cite{falcon2020}. NIST's draft SP~800-230 adds SLH-DSA parameter sets limited to $2^{24}$ signatures per key, with 3{,}856-byte signatures at Category~1~\cite{sp800230}. Bitcoin-specific work by Kudinov and Nick tunes SPHINCS$^+$-style constructions to $2^{20}$--$2^{40}$ signatures, giving 3{,}128--4{,}036-byte signatures~\cite{kudinov2025hbs,kudinov2022sphincsc,abri2025fp}. SHRINCS combines a stateful XMSS-like path (548\,B) with an SLH-DSA-compatible stateless fallback (5{,}777\,B)~\cite{nick2026shrincs,shrincs2026bip}.
+
+\begin{table}[t]
+\centering\small
+\caption{Post-quantum signature schemes considered (sizes in bytes). Category refers to the NIST security category.}\label{tab:pqsizes}
+\begin{tabular}{@{}l l r r c l@{}}
+\toprule
+Scheme & Assumption & $|pk|$ & $|\mathit{sig}|$ & Cat. & Status (Nov.\ 2026) \\
+\midrule
+ML-DSA-44~\cite{fips204} & MLWE/MSIS & 1{,}312 & 2{,}420 & 2 & FIPS 204 (final) \\
+ML-DSA-65~\cite{fips204} & MLWE/MSIS & 1{,}952 & 3{,}309 & 3 & FIPS 204 (final) \\
+FN-DSA-512~\cite{falcon2020} & NTRU-SIS & 897 & 666 & 1 & FIPS 206 pending \\
+SLH-DSA-SHA2-128s~\cite{fips205} & hash & 32 & 7{,}856 & 1 & FIPS 205 (final) \\
+SLH-DSA-128-24~\cite{sp800230} & hash & 32 & 3{,}856 & 1 & SP 800-230 (draft) \\
+Kudinov--Nick $2^{40}$~\cite{kudinov2025hbs} & hash & 32 & 4{,}036 & 1 & research \\
+Kudinov--Nick $2^{20}$~\cite{kudinov2025hbs} & hash & 32 & 3{,}128 & 1 & research \\
+SHRINCS stateful~\cite{shrincs2026bip} & hash & 48 & 548 & 1 & draft BIP (no number) \\
+SHRINCS stateless~\cite{shrincs2026bip} & hash & 48 & 5{,}777 & 1 & draft BIP (no number) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For transaction authorisation, Bitcoin needs more than existential unforgeability (EUF-CMA). \emph{Strong} unforgeability (SUF-CMA) rules out third-party signature malleation. The BUFF properties --- exclusive ownership and non-resignability --- prevent a signature from being re-attributed to another key or message~\cite{cremers2021buff}. Hybrid constructions that combine a classical and a PQ signature are classified by their degree of separability in RFC~9955~\cite{rfc9955}.

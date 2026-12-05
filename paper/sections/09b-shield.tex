@@ -1,0 +1,288 @@
+\section{\textsc{QUASAR}-Shield: Universal Theft Resistance at Short Notice}\label{sec:shield}
+
+\Cref{thm:no100} rules out complete quantum protection, and \cref{prop:boundary} rules out \emph{access} for owners who hold nothing but an exposed ECC key. Neither result rules out a weaker but still very strong property: that \emph{no} output, of \emph{any} class, historical or new, can be \emph{stolen} once a protective rule set is in force, whatever its owner does or fails to do. This section asks how quickly such a rule set can be deployed with the machinery already developed, and what exactly ``without exception'' can mean.
+
+The answer separates two properties that earlier sections treated together. \emph{Theft resistance} says that only the owner can redirect an output. \emph{Accessibility} says that the owner can still move it. The SA-CDR race analysis (\cref{prop:override,thm:tiers}) and the \Tier{E} override window (\cref{thm:tiere}) trade a little of the first for more of the second: they admit evidence that an adversary can also compute, and then rely on the owner to act within a window. We show that dropping every such form of evidence yields a profile, \emph{Shield-Strict}, whose theft resistance holds for every output with \emph{no} assumption about owner behaviour (\cref{thm:shield}). We also show that this is the only way to obtain it (\cref{prop:leakable}). The price is paid in accessibility, by a set of outputs that is frozen rather than stolen. We characterise that set exactly and show how a pre-trigger registration campaign shrinks it.
+
+\subsection{Leakable and non-leakable evidence}
+Let $\mathsf{Pub}_t$ denote everything $\AQ$ knows at height $t$: the chain, the mempool, and any public key that has leaked \emph{off chain}, for example through a signed message~\cite{bip322}, a shared extended public key, a co-signer or a payment counterparty. $\AQ$ holds $\mathcal O_{\mathrm{dlog}}$ from $t_Q$ on, so it knows the ECC private key of every public key in $\mathsf{Pub}_t$.
+
+\begin{definition}[Leakable evidence]\label{def:leakable}
+Evidence $e$ admitted by a rule set for an output $o$ is \emph{leakable} if a polynomial-time quantum algorithm with $\mathcal O_{\mathrm{dlog}}$ can compute it from $\mathsf{Pub}_t$ and the public key(s) bound to $o$. Otherwise it is \emph{non-leakable}.
+\end{definition}
+
+By this definition, a bare ECC signature, \Tier{P} evidence for a key that has leaked anywhere, and \textsf{Tier-0} claims are leakable. Five forms of evidence are non-leakable, each under a hash or PQ assumption stated in \cref{sec:security,sec:q5}:
+\begin{enumerate}[label=(U\arabic*),nosep,leftmargin=2.6em]
+  \item a PQ signature in a P2MR or PQ-tapscript leaf (\Q1);
+  \item a \Tier{S} hardened-ancestor extended private key (\cref{lem:hardened});
+  \item a BIP-32 seed revealed with the \textsf{seed} tier (the HMAC-SHA512 input);
+  \item a \Tier{E} opening of an attestation registered or anchored before the cutoff, together with its recovery code or PQ signature (\cref{thm:tiere});
+  \item a notarised wtxid whose notary root precedes the cutoff (\cref{thm:npt}).
+\end{enumerate}
+We write $\mathcal U=\{\text{U1},\dots,\text{U5}\}$ for this \emph{unlock set}.
+
+\subsection{Shield-Strict}
+Shield-Strict is a parameterisation of \Q2, \Q3 and \Q5 plus three new rules. It is armed when the soft fork activates and enforced from the \emph{trigger height}
+\begin{equation}\label{eq:trigger}
+  H_T \;=\; \min\big(H_{\mathrm{sched}},\; h_{\mathrm{canary}},\; h_{\mathrm{lock}}\big),\qquad G=0,\qquad H_{\mathrm{cut}}=H_T ,
+\end{equation}
+where $h_{\mathrm{lock}}$ is the height at which a miner-signalled lockdown, the backup trigger proposed by Wuille~\cite{wuille2026tripwire}, reaches its threshold. Compared with \cref{eq:sunset}, the canary grace $G$ is zero. From $H_T$ on the following rules hold.
+
+\begin{rulebox}[Default deny]\label{rule:deny}
+An ECC signature authorises nothing by itself. Every input spending a P2PK, P2PKH, P2WPKH or P2TR output, or a P2TR or P2MR leaf that checks only ECC signatures, must carry evidence from $\mathcal U$.
+\end{rulebox}
+\begin{rulebox}[Non-leakable evidence only]\label{rule:nonleak}
+\Tier{P} and \textsf{Tier-0} evidence are inadmissible. The policy for P2PK outputs is $\Pi=\textsf{FREEZE}$, relaxed only by U2--U5.
+\end{rulebox}
+\begin{rulebox}[Maturity from the trigger]\label{rule:trigmat}
+In \cref{rule:maturity}, a record matures $\Delta$ blocks after $\max(h_{\mathrm{rec}},H_T)$. A record posted long before the trigger therefore gains no head start.
+\end{rulebox}
+\begin{rulebox}[No new ECC outputs]\label{rule:noecc}
+A transaction confirmed at or after $H_T$ may not create a P2PK, P2PKH, P2WPKH or P2TR output, unless its wtxid is notarised (U5).
+\end{rulebox}
+\begin{rulebox}[Reveal burn]\label{rule:burn}
+Let $h_{\mathrm{rev}}(\ell)$ be the height of the first confirmed evidence that reveals the secret behind locator $\ell$. For \cref{rule:earliest}, only records for $\ell$ confirmed \emph{before} $h_{\mathrm{rev}}(\ell)$ count, and those records no longer expire.
+\end{rulebox}
+
+\Cref{rule:burn} closes a flaw that the v2.1 review found in v2.0 (scenario t25). An owner who revealed a \Tier{S} node secret for one output and left a second output of the same node out of the plan exposed that second output after the record expired. $\AQ$, who had seen the secret, could post a fresh record and redirect the output $\Delta_S$ blocks later. Under \cref{rule:burn} the forgotten output freezes instead. The rule applies to every profile, not only to Shield.
+
+\Cref{fig:shieldflow} summarises how a node decides an input after $H_T$.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.42cm and 0.5cm, font=\small,
+  q/.style={draw=qblue,fill=qlight,rounded corners=2pt,align=center,text width=3.5cm,minimum height=0.8cm,inner sep=3pt},
+  ok/.style={draw=qteal,fill=qteal!10,rounded corners=2pt,align=center,text width=2.65cm,minimum height=0.8cm,inner sep=3pt},
+  no/.style={draw=qred,fill=qred!8,rounded corners=2pt,align=center,text width=2.65cm,minimum height=0.8cm,inner sep=3pt},
+  ar/.style={-{Stealth},thick}, lab/.style={font=\scriptsize,fill=white,inner sep=1pt}]
+\node[q] (in) {input spent at $h\ge H_T$};
+\node[q,below=of in] (pq) {P2MR or PQ leaf?};
+\node[ok,right=1.1cm of pq] (u1) {U1: valid PQ signature (SLH-DSA)};
+\node[q,below=of pq] (nt) {wtxid notarised before $H_{\mathrm{cut}}$?};
+\node[ok,right=1.1cm of nt] (u5) {U5: spend as signed};
+\node[q,below=of nt] (te) {earliest opening of a pre-cutoff \Tier{E} registration, mature?};
+\node[ok,right=1.1cm of te] (u4) {U4: recovery code or PQ signature};
+\node[q,below=of te] (ts) {\Tier{S} / \textsf{seed} record before reveal, mature, hardened boundary?};
+\node[ok,right=1.1cm of ts] (u23) {U2 / U3: spend per committed plan};
+\node[q,below=of ts,draw=qorange,fill=qorange!8] (hp) {\emph{Hidden only:} \Tier{P} record precedes exposure, uncontested, mature?};
+\node[ok,right=1.1cm of hp,draw=qorange,fill=qorange!8] (up) {\Tier{P} (Shield-Hidden)};
+\node[no,below=of hp] (fr) {\textbf{frozen} (never spendable by $\AQ$)};
+\draw[ar] (in)--(pq);
+\draw[ar] (pq)--node[lab]{yes}(u1); \draw[ar] (pq)--node[lab,right]{no}(nt);
+\draw[ar] (nt)--node[lab]{yes}(u5); \draw[ar] (nt)--node[lab,right]{no}(te);
+\draw[ar] (te)--node[lab]{yes}(u4); \draw[ar] (te)--node[lab,right]{no}(ts);
+\draw[ar] (ts)--node[lab]{yes}(u23); \draw[ar] (ts)--node[lab,right]{no}(hp);
+\draw[ar,qorange] (hp)--node[lab]{yes}(up); \draw[ar] (hp)--node[lab,right]{no / Strict}(fr);
+\node[draw=qgrey,dashed,rounded corners=2pt,align=left,text width=4.2cm,font=\scriptsize,anchor=north west] at ($(u1.north east)+(0.35,0)$)
+ {ECC signatures are checked on every path (\cref{lem:additive}) but are \emph{vestigial}: knowing every ECC private key opens none of the green boxes.\\[2pt]
+ Outputs created at $h\ge H_T$ must be P2MR (\cref{rule:noecc}).};
+\end{tikzpicture}
+\caption{Decision procedure for an input after the trigger. Green: non-leakable unlock paths ($\mathcal U$). Orange: the optional \Tier{P} path of Shield-Hidden (\cref{sec:shield-hidden}). Every other input is frozen.}\label{fig:shieldflow}
+\end{figure}
+
+\begin{theorem}[Universal post-trigger theft resistance]\label{thm:shield}
+Assume \cref{ass:majority} with adversarial hash-rate share $\alpha<\tfrac12$. Model SHA-256 and HMAC-SHA512 as quantum-accessible random oracles, and let $\AQ$ make $q$ oracle queries and know $\mathsf{Pub}_t$ at every height. If $t_Q>H_T$, then under Shield-Strict, for \emph{every} output $o$, whether unspent at $H_T$ or created later, and whatever its owner does or fails to do (provided the owner discloses an element of $\mathcal U$ only inside its own evidence),
+\begin{equation}\label{eq:shield}
+  \Pr\big[\AQ\text{ redirects }o\text{ at a height}\ge H_T\big] \;\le\; \epsilon^{\mathrm{euf}}_{\mathrm{ECC}} + \epsilon^{\mathrm{suf}}_{\mathrm{SLH}} + O\!\Big(\tfrac{q^2}{2^{256}}\Big) + O\!\Big(\tfrac{q^3}{2^{256}}\Big) + \Big(\tfrac{\alpha}{1-\alpha}\Big)^{\Delta_{\min}},
+\end{equation}
+with $\Delta_{\min}=\min(\Delta_S,\Delta_E)$. No term depends on the owner's response time.
+\end{theorem}
+\begin{proof}
+After $H_T$ a redirecting transaction must pass \cref{rule:deny}, so it carries evidence from $\mathcal U$. We bound $\AQ$'s chance of producing admissible evidence on each path.
+
+\emph{U1.} A forged PQ signature breaks the strong unforgeability of SLH-DSA: $\epsilon^{\mathrm{suf}}_{\mathrm{SLH}}$, which itself reduces to SHA-256 (\cref{thm:bestpossible}). $\mathcal O_{\mathrm{dlog}}$ does not help.
+
+\emph{U2, U3.} By \cref{lem:hardened}, $\AQ$ outputs an extended private key at or above the last hardened step, or a seed, with probability $O(q^2/2^{256})$ while the secret is undisclosed. Once the owner reveals it, any record $\AQ$ posts for the same locator is later than the owner's and, by \cref{rule:burn}, void. So $\AQ$ must remove the owner's record by a reorganisation of depth at least $\Delta_S$, which succeeds with probability at most $(\alpha/(1-\alpha))^{\Delta_S}$, or find a second opening of the owner's commitment, which costs $O(q^3/2^{256})$ by collision resistance. Outputs that the owner's plan omits become unspendable, not stealable. In \cref{thm:tiers}, the only term that required owner liveness was the race against a \Tier{P} reveal. \Cref{rule:nonleak} removes it.
+
+\emph{U4.} An admissible opening must reference a registration or anchor confirmed before $H_{\mathrm{cut}}=H_T<t_Q$. The registration commits to the full attestation, signature included. So a registration of $\AQ$'s own needs an ECC signature produced before $t_Q$, which happens with probability $\epsilon^{\mathrm{euf}}_{\mathrm{ECC}}$, or a second preimage of a 256-bit commitment. The indicator term of \cref{eq:tiere} vanishes because $t_Q>h^{O}_{\mathrm{reg}}$. Once the owner opens, $\AQ$ may copy the public attestation into a later opening, but openings are ordered by $(h_{\mathrm{reg}},h_{\mathrm{open}})$, so the copy loses unless $\AQ$ reorders at least $\Delta_E$ blocks. The recovery code is a 256-bit hash preimage. No step needs the owner to answer a competitor, because before $t_Q$ no competitor can exist.
+
+\emph{U5.} By \cref{thm:npt}, every wtxid that can be opened against a pre-cutoff root is, except with probability $\epsilon^{\mathrm{euf}}_{\mathrm{ECC}}+O(q^2/2^{256})$, a transaction the owner signed before $t_Q$.
+
+\emph{Nothing else.} \Cref{rule:nonleak} excludes every leakable form of evidence. \Cref{rule:trigmat} removes pre-trigger head starts, and \Cref{rule:noecc} stops new ECC-locked outputs from appearing after $H_T$. A union bound over the paths gives \cref{eq:shield}. The owner appears in the argument only as the party who knows an element of $\mathcal U$. Its timing never does, so a dormant owner is protected exactly like an active one.
+\end{proof}
+
+\begin{proposition}[Leakable evidence excludes ``without exception'']\label{prop:leakable}
+Let $\mathsf R$ be any rule set that, for some output class, admits leakable evidence after $t_Q$. Then there exist an output $o$ of that class and an adversary that redirects $o$ with probability $1-\negl$ whenever the owner of $o$ is dormant.
+\end{proposition}
+\begin{proof}
+Take $o$ whose public key has leaked off chain but never on chain, for instance through a signed message. Consensus sees chain data only, so it cannot tell this $o$ apart from an output whose key never leaked. $\AQ$ computes the leakable evidence, posts it (behind a commitment if $\mathsf R$ requires one), and waits for whatever delay $\mathsf R$ imposes. A dormant owner neither contests nor spends. Any rule under which the evidence is admissible therefore lets $\AQ$ spend.
+\end{proof}
+
+Together, \cref{thm:shield,prop:leakable} say that Shield-Strict is the \emph{largest} rule set under which theft resistance holds for every output with no assumption about owners. Admitting any further evidence reintroduces a theft path for some dormant owner.
+
+\begin{corollary}[The price: the frozen set]\label{cor:frozen}
+Under Shield-Strict an output $o$ that is unspent at $H_T$ is spendable after $H_T$ if and only if its owner holds an element of $\mathcal U$ for $o$. The frozen set is
+\[
+  F_{\mathrm{Strict}}=\big\{\,o\ \text{ECC-locked}\ :\ \text{the owner of $o$ holds no element of $\mathcal U$ for $o$}\,\big\},
+\]
+that is, its owner has no HD seed or hardened ancestor, no pre-cutoff \Tier{E} registration and no notarised spend. It contains every unregistered non-HD output, \emph{whether or not its key is exposed}.
+\end{corollary}
+
+The final clause is the true cost of ``without exception''. A never-spent P2PKH output from an old non-HD wallet faces no quantum threat while its key stays hidden. \Tier{P} would let its owner move it, but \Tier{P} is leakable (\cref{prop:leakable}), so Strict freezes it. The owner can avoid this before $H_T$ at negligible cost. Signing a single \Tier{E} attestation in recovery-code mode, aggregated with 1{,}023 others under one 36-byte anchor (scenario t19), moves the output from $F_{\mathrm{Strict}}$ to U4 without revealing its key. Every class of $F_{\mathrm{Strict}}$ except the truly dormant one can thus be emptied before the trigger. The dormant remainder is exactly the set of \cref{prop:boundary}, together with dormant hidden-key non-HD outputs. It is frozen, never stolen.
+
+\subsection{Shield-Hidden: re-admitting \texorpdfstring{\Tier{P}}{Tier-P} without the race}\label{sec:shield-hidden}
+A community may prefer access for unregistered hidden-key outputs over the guarantee of \cref{thm:shield}. Shield-Hidden admits \Tier{P} under three additional conditions, implemented in the reference model and tested in t24.
+\begin{enumerate}[label=(H\arabic*),nosep,leftmargin=2.6em]
+  \item \textbf{Exposure precedence.} Nodes maintain an exposure index $\mathcal E$ of the first on-chain appearance of every public key: keys revealed in a scriptSig or witness, P2PK outputs, Taproot internal keys revealed by script-path spends, keys in \Tier{E} openings, and \Tier{P} evidence. Entries are keyed by the point, not by its encoding, because an adversary converts freely between the compressed and uncompressed forms; the reference model stores the HASH160 of both SEC encodings. A \Tier{P} record is admissible only if it was confirmed \emph{before} the key's first exposure.
+  \item \textbf{Contest freeze.} If two different records for the same locator are confirmed within $[t_0,t_0+\Delta_H)$, with $t_0=\max(h_{\mathrm{rec}},H_T)$, the output is frozen.
+  \item \textbf{Long delay.} $\Delta_H=4{,}032$ blocks (four weeks), so HD owners whose keys have leaked can answer with U2/U3 in time.
+\end{enumerate}
+
+\begin{proposition}[Residual risk of Shield-Hidden]\label{prop:hidden}
+Under Shield-Hidden, $\AQ$ redirects an output $o$ only through \Tier{P}. This requires that the key of $o$ leaked \emph{off chain} before any on-chain exposure, that $\AQ$'s record be the earliest for its locator, and that no competing record and no U1--U5 spend by the owner appear within $\Delta_H$ of $\max(h_{\mathrm{rec}},H_T)$. Outside this case the bound of \cref{eq:shield} holds, with $\Delta_{\min}=\min(\Delta_S,\Delta_E,\Delta_H)$.
+\end{proposition}
+
+The proof combines (H1) for keys exposed on chain, (H2) for keys whose owners contest, and \cref{thm:shield} for every other path. The residual is real and cannot be detected (\cref{prop:leakable}). In the simulation of \cref{sec:shield-sim} it affects a dormant owner of a key leaked through a signed message, an owner who answers too late, and an HD wallet whose account xpub leaked for a never-used address, if its owner is slow. Shield-Hidden is therefore \emph{not} a ``without exception'' profile, and we present it only as an option.
+
+\paragraph{Cost of the exposure index.} $\mathcal E$ grows with every key revealed on chain. With one canonical 20-byte identifier per revealed point (computable from either encoding) and $N_{\mathrm{rev}}$ revealed points, it occupies $20N_{\mathrm{rev}}$ bytes. For an assumed $N_{\mathrm{rev}}\approx10^9$ (an order of magnitude for illustration, not a measurement) that is about 20\,GB. A false positive in $\mathcal E$ denies \Tier{P} to an honest owner but never enables theft, so nodes may store truncated 64-bit identifiers. This shrinks the index to about 8\,GB and wrongly freezes a given hidden key with probability about $N_{\mathrm{rev}}/2^{64}\approx5\times10^{-11}$. Shield-Strict needs no such index.
+
+\subsection{Simulation over every account class}\label{sec:shield-sim}
+\texttt{simulate\_shield.py} builds one chain containing a representative output of each class in \cref{tab:shieldclasses}. It gives $\AQ$ a Shor oracle for every key that $\AQ$ knows. That covers keys exposed on chain and keys leaked off chain (classes C6, C8, C12--C14). It does \emph{not} cover keys that never left their owner, because Shor needs the public key. $\AQ$ runs every strategy the model supports:
+\begin{itemize}[nosep]
+  \item plain ECC spends;
+  \item \Tier{P} squats on every hash-locked key it knows, posted 500 blocks \emph{before} the trigger;
+  \item \Tier{S} forgeries from Shor-recovered account keys;
+  \item forged post-cutoff \Tier{E} anchors and openings;
+  \item forged SLH-DSA signatures;
+  \item front-running after each owner opening reveals a key.
+\end{itemize}
+The adversary pays itself into P2MR outputs, which every profile allows. Owners are either \emph{fast} (they act at the trigger) or \emph{slow} (they act only after every adversarial path has matured and been tried). Classes C2, C5 and C12 are dormant. A final run lets $\AQ$ act before the trigger. \Cref{tab:shieldsim} gives the outcome for each class. Scenario t23 checks the Strict columns automatically.
+
+\begin{table}[!htbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Account classes in the simulation and their status under Shield-Strict. ``Before $H_T$'' lists the owner's only obligation; everything else can be done after the trigger, without a deadline.}\label{tab:shieldclasses}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{2.4cm} c@{}}
+\toprule
+Class & Output and owner & Unlock path after $H_T$ & Before $H_T$ & Stealable? \\
+\midrule
+C1 & P2PK, uncompressed (Satoshi-era), non-HD, active & U4 (\Tier{E}, anchored) & sign one attestation & no \\
+C2 & P2PK, non-HD, dormant & none: frozen & --- & no \\
+C3 & P2PKH never spent (key hidden), non-HD, unregistered & none: frozen (\Tier{P} only in Hidden) & register (moves to C3b) & no \\
+C3b & as C3, registered & U4 & sign one attestation & no \\
+C4 & P2PKH reused (exposed), non-HD, registered & U4 & sign one attestation & no \\
+C5 & P2PKH reused, non-HD, dormant & none: frozen & --- & no \\
+C6 & P2WPKH reused, BIP-84, account xpub leaked & U2 (\Tier{S}) & --- & no \\
+C7 & P2TR BIP-86 key path (output key exposed) & U2 (\Tier{S}) & --- & no \\
+C8 & Electrum $m/0/i$, reused, master xpub leaked & U3 (\textsf{seed}) & --- & no \\
+C9 & Pre-signed, time-locked will & U5 (notarised wtxid) & notarise & no \\
+C10 & New coins: P2MR, SLH-DSA primary and backup leaves & U1 & --- & no \\
+C11 & New ECC output after $H_T$ & refused by \cref{rule:noecc} & --- & n/a \\
+C12 & P2PKH, key hidden on chain but leaked off chain, dormant & none: frozen & --- & no \\
+C13 & as C12, owner tries \Tier{P} & none: frozen & register & no \\
+C14 & P2WPKH \emph{unused}, BIP-84, account xpub leaked & U2 (\Tier{S}) & --- & no \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\providecommand{\SOwn}{\textcolor{qteal}{\ding{51}}}
+\providecommand{\SSto}{\textcolor{qred}{\ding{55}}}
+\providecommand{\SFrz}{\textcolor{qblue}{\ding{100}}}
+\providecommand{\SRef}{\textcolor{qgrey}{\textsf{R}}}
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\caption{Simulated outcomes (\texttt{results/shield\_simulation.csv}). \SOwn{} owner moved the coin; \SSto{} stolen; \SFrz{} frozen; \SRef{} output refused. ``Balanced'' is Shield without \cref{rule:nonleak} (\Tier{P} open, $\Delta_P=144$). The last column lets the CRQC act before the trigger.}\label{tab:shieldsim}
+\begin{tabular}{@{}l cc cc cc c@{}}
+\toprule
+ & \multicolumn{2}{c}{Balanced} & \multicolumn{2}{c}{\textbf{Strict}} & \multicolumn{2}{c}{Hidden} & Strict \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-8}
+Class & fast & slow & fast & slow & fast & slow & $t_Q<H_T$ \\
+\midrule
+C1  & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SSto \\
+C2  & \SFrz & \SFrz & \SFrz & \SFrz & \SFrz & \SFrz & \SSto \\
+C3  & \SOwn & \SOwn & \SFrz & \SFrz & \SOwn & \SOwn & \SFrz \\
+C3b & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn \\
+C4  & \SOwn & \SSto & \SOwn & \SOwn & \SOwn & \SOwn & \SSto \\
+C5  & \SSto & \SSto & \SFrz & \SFrz & \SFrz & \SFrz & \SSto \\
+C6  & \SOwn & \SSto & \SOwn & \SOwn & \SOwn & \SOwn & \SSto \\
+C7  & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SSto \\
+C8  & \SOwn & \SSto & \SOwn & \SOwn & \SOwn & \SOwn & \SSto \\
+C9  & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn \\
+C10 & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn & \SOwn \\
+C11 & \SRef & \SRef & \SRef & \SRef & \SRef & \SRef & \SRef \\
+C12 & \SSto & \SSto & \SFrz & \SFrz & \SSto & \SSto & \SSto \\
+C13 & \SSto & \SSto & \SFrz & \SFrz & \SFrz & \SSto & \SSto \\
+C14 & \SOwn & \SSto & \SOwn & \SOwn & \SOwn & \SSto & \SSto \\
+\midrule
+stolen & 3 & 7 & \textbf{0} & \textbf{0} & 1 & 3 & 10 \\
+owner  & 10 & 6 & 9 & 9 & 10 & 9 & 3 \\
+frozen & 1 & 1 & 5 & 5 & 3 & 2 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations follow from \cref{tab:shieldsim}.
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Strict is the only profile with zero theft, and its result does not depend on owner speed.} The fast and slow columns are identical, as \cref{thm:shield} predicts. In the Balanced profile, slow owners lose four classes, including a \emph{registered} owner (C4) and HD wallets with leaked xpubs (C6, C8, C14), to pre-trigger squats that mature before they act.
+  \item \textbf{Hidden buys C3 at the price of C12--C14.} Its only thefts are of keys leaked off chain, exactly the residual of \cref{prop:hidden}.
+  \item \textbf{No rule set helps once a CRQC precedes the trigger (O3).} Every class whose key $\AQ$ knows is lost. Classes whose keys never left their owners (C3, C3b, C9) and hash-only new coins (C10) survive. Hidden keys are therefore the most valuable \emph{pre-trigger} defence, and an early $H_{\mathrm{sched}}$ is the most valuable \emph{consensus} parameter.
+\end{enumerate}
+
+\subsection{What the v2.1 review changed}
+Building the simulation exposed two flaws in v2.0. A third change is a design consequence of \cref{prop:leakable}. All three are executable regressions (\cref{tab:v21findings}).
+
+\begin{table}[!htbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Findings of the v2.1 review.}\label{tab:v21findings}
+\begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.0cm}@{}}
+\toprule
+Sev. & Finding & Attack scenario & Fix \\
+\midrule
+H & Pre-trigger \Tier{P} squat beats a registered \Tier{E} owner & $\AQ$ commits on an exposed key long before the trigger; its record matures soon after $H_T$ and is revealed before the owner has opened, or before its opening has matured & \cref{rule:trigmat}; an opened \Tier{E} attestation supersedes \Tier{P}/\textsf{Tier-0} for the same key; Strict: \cref{rule:nonleak} \\
+H & Re-use of a revealed secret after record expiry & owner reveals a \Tier{S} node for one output; after $E$ blocks $\AQ$ re-commits with the now-public node and takes a sibling output (t25) & \cref{rule:burn} (all profiles) \\
+M & \Tier{P} is leakable for off-chain-exposed keys & signed messages, shared xpubs and co-signers reveal keys that consensus cannot see (\cref{prop:leakable}) & Strict: disabled; Hidden: (H1)--(H3), residual documented \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Deployment at short notice}
+Shield needs no cryptography that Bitcoin Core does not already contain, except SLH-DSA verification for \emph{new} outputs. Its unlock paths use only SHA-256 tagged hashes, Merkle paths, HMAC-SHA512 and BIP-32 child derivation, and secp256k1 verification of the vestigial signatures. All of these are in today's consensus or wallet code. \Cref{fig:shieldplan} shows the three stages.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.75cm,font=\scriptsize,
+  st/.style={draw=#1,fill=#1!10,rounded corners=2pt,align=left,text width=4.3cm,inner sep=3pt,anchor=south west}]
+\draw[-{Stealth},thick] (0,0)--(14.5,0) node[right]{time};
+\draw[qblue,thick] (4.85,0.15)--(4.85,-0.15) node[below]{activation};
+\draw[qred,very thick] (9.7,0.35)--(9.7,-0.35) node[below,align=center]{$H_T=\min(H_{\mathrm{sched}},$\\$h_{\mathrm{canary}},h_{\mathrm{lock}})$};
+\node[st=qgrey] at (0,0.45) {\textbf{Stage A --- now, no consensus}\\
+ $\bullet$ non-HD keys: one hidden \Tier{E} attestation each, anchored in batches of 1{,}024 (36\,B)\\
+ $\bullet$ notarise pre-signed transactions\\
+ $\bullet$ move movable coins to fresh hardened-HD hash-locked addresses; stop reuse and xpub sharing\\
+ $\bullet$ generate SLH-DSA keys and back them up};
+\node[st=qblue] at (4.85,0.45) {\textbf{Stage B --- one soft fork}\\
+ $\bullet$ P2MR + SLH-DSA leaf (U1)\\
+ $\bullet$ Shield rules \ref{rule:deny}--\ref{rule:burn} with \Q2 tiers S/\textsf{seed}, \Q5 \Tier{E}/notary\\
+ $\bullet$ retroactive index of Stage-A anchors\\
+ $\bullet$ \emph{armed}, not yet enforced};
+\node[st=qred] at (9.7,0.45) {\textbf{After $H_T$ --- default deny}\\
+ $\bullet$ ECC alone authorises nothing\\
+ $\bullet$ unlock via U1--U5; delays $\Delta_S{=}18$, $\Delta_E{=}144$\\
+ $\bullet$ new outputs P2MR only\\
+ $\bullet$ later (Stage C): algorithm agility, \Q4, optionally Shield-Hidden};
+\draw[qgrey,thick] (0,0.15)--(0,-0.15) node[below]{today};
+\end{tikzpicture}
+\caption{Deployment of \textsc{QUASAR}-Shield. Stage A protects the \emph{date} of every owner's evidence before any consensus change; Stage B only enforces it.}\label{fig:shieldplan}
+\end{figure}
+
+\paragraph{Parameters.} Shield shortens the delays because no leakable evidence is left to race against. The delays now only have to outlast a reorganisation. From the bound $(\alpha/(1-\alpha))^{\Delta}$, $\Delta_S=18$ blocks (three hours) gives $2^{-57.1}$ at $\alpha=0.1$, $2^{-28.5}$ at $\alpha=0.25$ and $2^{-22.0}$ at $\alpha=0.3$. $\Delta_E=144$ (one day) gives $2^{-176}$ even at $\alpha=0.3$. A community that wants $2^{-64}$ at $\alpha=0.3$ for \Tier{S} as well should set $\Delta_S=53$ (about nine hours). Under Strict the record expiry can be as short as $E=2{,}016$ blocks, because \cref{rule:burn} keeps revealed records alive. Shield-Hidden needs $E\ge4\Delta_H$.
+
+\paragraph{Costs to users.} After $H_T$ every legacy spend takes two steps. The measured encodings (t10, t18, t19) are: a 69\,B commitment and 90\,B of \Tier{S} evidence for a single input; a 573\,B anchored \Tier{E} opening and 80\,B of recovery-code evidence; a 394\,B notary opening for a 1{,}024-leaf batch. Migration throughput is analysed in \cref{sec:eval-registry}.
+
+\paragraph{What the model does not yet cover.} The reference model contains no P2SH or P2WSH multisig. The natural extension, evidence from $\mathcal U$ for $m$ of the $n$ keys, is left to future work, and until it exists such outputs fall into $F_{\mathrm{Strict}}$. Lightning channels change state too often to be notarised (\cref{sec:q5-npt}), so they must close or migrate before $H_T$. Otherwise they freeze; they cannot be stolen. Exchanges and custodians must accept P2MR deposits before $H_T$, because \cref{rule:noecc} refuses new ECC outputs.
+
+\paragraph{How rapid is rapid?} Stage A starts protecting owners the day a wallet ships it. Its records cost one shared 36-byte anchor per 1{,}024 owners, and it needs no consensus change (\cref{sec:now}). Stage B is a single soft fork with a small rule surface. Its time to activation is set by review and miner signalling (\cref{sec:activation}), not by new cryptography, and no technical argument can shorten that social process. What the design does guarantee is that time spent waiting for Stage B is not wasted. Every Stage-A record made before $t_Q$ counts retroactively, and a canary or lockdown can pull $H_T$ forward the moment a CRQC reveals itself.
+
+\begin{keybox}{What ``without exception'' can and cannot mean}
+\begin{itemize}[leftmargin=1.2em,nosep]
+  \item[\ding{51}] \textbf{No theft, for every output of every class, from $H_T$ on}, whatever the owner does or fails to do (\cref{thm:shield}; 0 thefts in all Strict runs, t23).
+  \item[\ding{51}] \textbf{New coins} in hash-only P2MR depend on SHA-256 alone (\cref{thm:bestpossible}).
+  \item[\ding{51}] \textbf{Historical coins} whose owners hold an HD seed, a hardened node, a pre-trigger attestation or a notarised spend remain accessible, without any deadline after $H_T$.
+  \item[\ding{55}] \textbf{Access for every owner} is impossible. Owners who hold no element of $\mathcal U$ are frozen, not robbed (\cref{prop:boundary,cor:frozen}). Every such owner who is still active can leave this set before $H_T$ by signing one attestation.
+  \item[\ding{55}] \textbf{Protection before $H_T$} is impossible for any rule set (O3, last column of \cref{tab:shieldsim}). Only keys that never leave their owner survive a CRQC that arrives first.
+  \item[\ding{55}] \textbf{Unconditional security} is impossible (O1). Everything above is relative to SHA-256, HMAC-SHA512 and, for U1, SLH-DSA, which reduces to SHA-256.
+\end{itemize}
+\end{keybox}

@@ -1,0 +1,8 @@
+scheme,max_checks_per_block,verify_us,worst_block_s
+"Schnorr-BIP340 (tapscript, budget-bound)",80000,28.3,2.266
+ML-DSA-44 (size-bound),1652,111.7,0.185
+ML-DSA-65 (size-bound),1208,180.7,0.218
+ML-DSA-87 (size-bound),864,288.4,0.249
+SLH-DSA-SHA2-128s (size-bound),509,260.7,0.133
+SLH-DSA-SHA2-192s (size-bound),246,575.9,0.142
+SLH-DSA-SHA2-256s (size-bound),134,774.7,0.104
